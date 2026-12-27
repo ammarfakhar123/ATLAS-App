@@ -218,22 +218,46 @@ export const AssistantPage: React.FC = () => {
 
       const liveContext = await gatherLiveContext();
 
-      const apiRes = await fetch('/api/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: text,
-          history: messages.slice(-8).map((m) => ({ role: m.role, content: m.content })),
-          context: liveContext,
-        }),
-      });
-
-      const apiData = await apiRes.json();
-      if (!apiRes.ok) {
-        throw new Error(apiData?.error || 'Could not reach ATLAS AI right now. Please try again.');
+      // Call local/web /api/ai first; inside standalone Android/iOS mobile app fall back to Supabase Edge Function
+      let replyRaw = '';
+      let usedApi = false;
+      try {
+        const apiRes = await fetch('/api/ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: text,
+            history: messages.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+            context: liveContext,
+          }),
+        });
+        if (apiRes.ok) {
+          const apiData = await apiRes.json();
+          if (apiData?.reply) {
+            replyRaw = String(apiData.reply);
+            usedApi = true;
+          }
+        }
+      } catch {
+        // Standalone mobile app — fall through to Supabase Edge Function
       }
 
-      let replyContent = String(apiData.reply || 'Done.');
+      if (!usedApi) {
+        const { data: fnData, error: fnErr } = await supabase.functions.invoke('ai-assistant', {
+          body: {
+            message: text,
+            conversationId: convId,
+            history: messages.slice(-8).map((m) => ({ role: m.role, content: m.content })),
+            nextNamaz: String(liveContext.nextNamaz || ''),
+          },
+        });
+        if (fnErr || !fnData?.reply) {
+          throw new Error(fnData?.error || fnErr?.message || 'Could not reach ATLAS AI right now. Please try again.');
+        }
+        replyRaw = String(fnData.reply);
+      }
+
+      let replyContent = replyRaw || 'Done.';
       let actionTaken: Record<string, unknown> | null = null;
 
       // Strip any stray <atlas_voice> tags if present
