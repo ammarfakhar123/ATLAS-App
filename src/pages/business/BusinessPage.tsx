@@ -1,0 +1,1479 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Briefcase,
+  Plus,
+  Trash2,
+  Edit3,
+  Mail,
+  Phone,
+  Building2,
+  Calendar,
+  FileText,
+  Download,
+  Send,
+  CheckCircle2,
+  Repeat,
+  CheckSquare,
+  XCircle,
+  ArrowRightLeft,
+  TrendingDown,
+  BarChart3,
+} from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
+import { supabase } from '@/lib/supabase';
+import { mutateWithOfflineSync, readCache, writeCache } from '@/lib/offlineSync';
+import { downloadInvoicePDF, formatInvoiceMonthLabel, openInvoiceEmail, PAYMENT_ACCOUNT } from '@/lib/invoicePdf';
+import { formatCurrency, getMonthKey, getTodayISO } from '@/lib/utils';
+import type { BusinessExpense, Client, Invoice, InvoiceLineItem, Project, Transaction } from '@/types/database';
+import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { EmptyState } from '@/components/ui/EmptyState';
+
+export const BusinessPage: React.FC = () => {
+  const { user, preferences } = useAuth();
+  const { success, error: showError, info } = useToast();
+
+  const clientCacheKey = `clients-${user?.id || 'anon'}`;
+  const invoiceCacheKey = `invoices-${user?.id || 'anon'}`;
+  const bizExpCacheKey = `biz-expenses-${user?.id || 'anon'}`;
+  const currentMonth = getMonthKey();
+  const currency = preferences?.currency || 'PKR';
+
+  const [tab, setTab] = useState<'clients' | 'invoices' | 'expenses'>('clients');
+  const [clients, setClients] = useState<Client[]>(() => readCache<Client[]>(clientCacheKey, []));
+  const [invoices, setInvoices] = useState<Invoice[]>(() => readCache<Invoice[]>(invoiceCacheKey, []));
+  const [bizExpenses, setBizExpenses] = useState<BusinessExpense[]>(() => readCache<BusinessExpense[]>(bizExpCacheKey, []));
+  const [clientBillMonths, setClientBillMonths] = useState<Record<string, string>>({});
+
+  // Business Expense, Summary & Shift-to-Personal modals
+  const [bizExpModalOpen, setBizExpModalOpen] = useState(false);
+  const [shiftModalOpen, setShiftModalOpen] = useState(false);
+  const [summaryModalOpen, setSummaryModalOpen] = useState(false);
+  const [bizExpTitle, setBizExpTitle] = useState('');
+  const [bizExpCategory, setBizExpCategory] = useState<BusinessExpense['category']>('Tools & Software');
+  const [bizExpAmount, setBizExpAmount] = useState('');
+  const [bizExpDate, setBizExpDate] = useState(getTodayISO());
+  const [bizExpNotes, setBizExpNotes] = useState('');
+  const [shiftAmount, setShiftAmount] = useState('');
+  const [shiftNote, setShiftNote] = useState('Business Profit Transfer to Personal');
+
+  const getBillMonth = (clientId: string) => clientBillMonths[clientId] || currentMonth;
+  const setBillMonth = (clientId: string, ym: string) =>
+    setClientBillMonths((prev) => ({ ...prev, [clientId]: ym }));
+
+  // Modals
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Client | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
+  const [deleteInvoiceTarget, setDeleteInvoiceTarget] = useState<Invoice | null>(null);
+
+  // Client form
+  const [name, setName] = useState('');
+  const [company, setCompany] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [services, setServices] = useState('');
+  const [billingType, setBillingType] = useState<'one_time' | 'monthly'>('monthly');
+  const [projectValue, setProjectValue] = useState(0);
+  const [amountPaid, setAmountPaid] = useState(0);
+  const [paymentStatus, setPaymentStatus] = useState<Client['payment_status']>('pending');
+  const [status, setStatus] = useState<Client['status']>('active');
+  const [followUpDate, setFollowUpDate] = useState('');
+  const [notes, setNotes] = useState('');
+
+  // Invoice builder form
+  const [invClientId, setInvClientId] = useState('');
+  const [invClientName, setInvClientName] = useState('');
+  const [invClientBusiness, setInvClientBusiness] = useState('');
+  const [invClientEmail, setInvClientEmail] = useState('');
+  const [invMonth, setInvMonth] = useState(currentMonth);
+  const [invDueDate, setInvDueDate] = useState(getTodayISO());
+  const [invItems, setInvItems] = useState<InvoiceLineItem[]>([{ description: '', amount: 0 }]);
+  const [invNotes, setInvNotes] = useState('');
+
+  const loadAll = async () => {
+    if (!user?.id) return;
+    const [cRes, iRes, bRes] = await Promise.all([
+      supabase.from('clients').select('*').eq('user_id', user.id).order('updated_at', { ascending: false }),
+      supabase.from('invoices').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+      supabase.from('business_expenses').select('*').eq('user_id', user.id).order('expense_date', { ascending: false }),
+    ]);
+    if (!cRes.error && cRes.data) {
+      setClients(cRes.data as Client[]);
+      writeCache(clientCacheKey, cRes.data);
+    }
+    if (!iRes.error && iRes.data) {
+      setInvoices(iRes.data as Invoice[]);
+      writeCache(invoiceCacheKey, iRes.data);
+    }
+    if (!bRes.error && bRes.data) {
+      setBizExpenses(bRes.data as BusinessExpense[]);
+      writeCache(bizExpCacheKey, bRes.data);
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+  }, [user?.id]);
+
+  const openNewClient = () => {
+    setEditing(null);
+    setName('');
+    setCompany('');
+    setEmail('');
+    setPhone('');
+    setServices('');
+    setBillingType('monthly');
+    setProjectValue(0);
+    setAmountPaid(0);
+    setPaymentStatus('pending');
+    setStatus('active');
+    setFollowUpDate('');
+    setNotes('');
+    setModalOpen(true);
+  };
+
+  const openEditClient = (c: Client) => {
+    setEditing(c);
+    setName(c.name);
+    setCompany(c.company);
+    setEmail(c.email);
+    setPhone(c.phone);
+    setServices(c.services);
+    setBillingType(c.billing_type || 'one_time');
+    setProjectValue(Number(c.project_value));
+    setAmountPaid(Number(c.amount_paid));
+    setPaymentStatus(c.payment_status);
+    setStatus(c.status);
+    setFollowUpDate(c.follow_up_date || '');
+    setNotes(c.notes);
+    setModalOpen(true);
+  };
+
+  const handleSaveClient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const id = editing?.id || crypto.randomUUID();
+    const nowISO = new Date().toISOString();
+    const record: Client = {
+      id,
+      user_id: user.id,
+      name: name.trim(),
+      company: company.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      services: services.trim(),
+      billing_type: billingType,
+      project_value: Number(projectValue) || 0,
+      amount_paid: Number(amountPaid) || 0,
+      payment_status: paymentStatus,
+      status,
+      follow_up_date: followUpDate || null,
+      notes: notes.trim(),
+      created_at: editing?.created_at || nowISO,
+      updated_at: nowISO,
+    };
+
+    const nextList = editing ? clients.map((c) => (c.id === editing.id ? record : c)) : [record, ...clients];
+    setClients(nextList);
+    writeCache(clientCacheKey, nextList);
+    setModalOpen(false);
+
+    const payload = {
+      id,
+      user_id: user.id,
+      name: record.name,
+      company: record.company,
+      email: record.email,
+      phone: record.phone,
+      services: record.services,
+      billing_type: record.billing_type,
+      project_value: record.project_value,
+      amount_paid: record.amount_paid,
+      payment_status: record.payment_status,
+      status: record.status,
+      follow_up_date: record.follow_up_date,
+      notes: record.notes,
+    };
+
+    const { synced } = await mutateWithOfflineSync(
+      editing
+        ? { table: 'clients', action: 'update', payload, match: { id: editing.id } }
+        : { table: 'clients', action: 'insert', payload }
+    );
+
+    // Auto-create linked Project in Projects module when adding a new client with services/project
+    if (!editing && record.services) {
+      const projId = crypto.randomUUID();
+      const projName = `${record.company || record.name} — ${record.services}`;
+      const newProj: Project = {
+        id: projId,
+        user_id: user.id,
+        client_id: record.id,
+        name: projName,
+        description: `Client: ${record.name}${record.company ? ` (${record.company})` : ''} • Service: ${record.services}`,
+        category: 'Business',
+        status: record.status === 'completed' ? 'completed' : 'active',
+        start_date: getTodayISO(),
+        deadline: record.follow_up_date,
+        progress: record.status === 'completed' ? 100 : 0,
+        notes: record.notes || '',
+        created_at: nowISO,
+        updated_at: nowISO,
+      };
+      const projKey = `projects-${user.id}`;
+      const existingProjects = readCache<Project[]>(projKey, []);
+      writeCache(projKey, [newProj, ...existingProjects]);
+      await mutateWithOfflineSync({
+        table: 'projects',
+        action: 'insert',
+        payload: {
+          id: projId,
+          user_id: user.id,
+          client_id: record.id,
+          name: newProj.name,
+          description: newProj.description,
+          category: newProj.category,
+          status: newProj.status,
+          start_date: newProj.start_date,
+          deadline: newProj.deadline,
+          progress: newProj.progress,
+          notes: newProj.notes,
+        },
+      });
+    }
+
+    if (synced) success(editing ? 'Client updated!' : 'Client & linked Project saved!');
+    else info('Saved locally — will sync automatically.');
+  };
+
+  const endClientProject = async (c: Client) => {
+    const nextList = clients.map((item) => (item.id === c.id ? { ...item, status: 'completed' as const } : item));
+    setClients(nextList);
+    writeCache(clientCacheKey, nextList);
+    await Promise.all([
+      mutateWithOfflineSync({
+        table: 'clients',
+        action: 'update',
+        payload: { status: 'completed' },
+        match: { id: c.id },
+      }),
+      mutateWithOfflineSync({
+        table: 'projects',
+        action: 'update',
+        payload: { status: 'completed', progress: 100 },
+        match: { client_id: c.id },
+      }),
+    ]);
+    success(`Project ended & marked completed for ${c.name}.`);
+  };
+
+  // Monthly Client: check if paid for currentMonth via saved invoices
+  const isClientPaidForMonth = (clientId: string, ym: string) =>
+    invoices.some((inv) => inv.client_id === clientId && inv.invoice_month === ym && inv.status === 'paid');
+
+  const markMonthlyPaid = async (c: Client, targetMonth: string) => {
+    if (!user) return;
+    const existingInv = invoices.find((inv) => inv.client_id === c.id && inv.invoice_month === targetMonth);
+    if (existingInv) {
+      await markInvoicePaid(existingInv);
+      return;
+    }
+    const id = crypto.randomUUID();
+    const nowISO = new Date().toISOString();
+    const invNum = `INV-${targetMonth.replace('-', '')}-${String(invoices.length + 1).padStart(3, '0')}`;
+    const amount = Number(c.project_value) || 0;
+    const paidInv: Invoice = {
+      id,
+      user_id: user.id,
+      client_id: c.id,
+      client_name: c.name,
+      client_business: c.company || c.name,
+      client_email: c.email,
+      invoice_number: invNum,
+      invoice_month: targetMonth,
+      items: [{ description: c.services || `Monthly Retainer — ${formatInvoiceMonthLabel(targetMonth)}`, amount }],
+      total_amount: amount,
+      status: 'paid',
+      sent_at: null,
+      paid_at: nowISO,
+      notes: '',
+      created_at: nowISO,
+    };
+    const nextInvs = [paidInv, ...invoices];
+    setInvoices(nextInvs);
+    writeCache(invoiceCacheKey, nextInvs);
+
+    // Update client's total amount_paid + log income in Finance
+    const nextClients = clients.map((item) =>
+      item.id === c.id
+        ? { ...item, amount_paid: Number(item.amount_paid) + amount, payment_status: 'paid' as const }
+        : item
+    );
+    setClients(nextClients);
+    writeCache(clientCacheKey, nextClients);
+
+    await Promise.all([
+      mutateWithOfflineSync({
+        table: 'invoices',
+        action: 'insert',
+        payload: {
+          id,
+          user_id: user.id,
+          client_id: c.id,
+          client_name: paidInv.client_name,
+          client_business: paidInv.client_business,
+          client_email: paidInv.client_email,
+          invoice_number: paidInv.invoice_number,
+          invoice_month: paidInv.invoice_month,
+          items: paidInv.items,
+          total_amount: paidInv.total_amount,
+          status: 'paid',
+          paid_at: nowISO,
+        },
+      }),
+      mutateWithOfflineSync({
+        table: 'clients',
+        action: 'update',
+        payload: { amount_paid: Number(c.amount_paid) + amount, payment_status: 'paid' },
+        match: { id: c.id },
+      }),
+    ]);
+
+    success(`${c.name} marked PAID for ${formatInvoiceMonthLabel(targetMonth)}! Added to Business Balance.`);
+  };
+
+  // Invoice Builder Helpers
+  const openInvoiceBuilder = (prefillClient?: Client, prefillMonth?: string) => {
+    if (prefillClient) {
+      setInvClientId(prefillClient.id);
+      setInvClientName(prefillClient.name);
+      setInvClientBusiness(prefillClient.company || prefillClient.name);
+      setInvClientEmail(prefillClient.email || '');
+      setInvItems([
+        {
+          description: prefillClient.services || 'Monthly Services',
+          amount: Number(prefillClient.project_value) || 0,
+        },
+      ]);
+    } else {
+      setInvClientId('');
+      setInvClientName('');
+      setInvClientBusiness('');
+      setInvClientEmail('');
+      setInvItems([{ description: '', amount: 0 }]);
+    }
+    setInvMonth(prefillMonth || currentMonth);
+    setInvDueDate(prefillClient?.follow_up_date || getTodayISO());
+    setInvNotes('');
+    setInvoiceModalOpen(true);
+  };
+
+  const handleSelectInvoiceClient = (cid: string) => {
+    setInvClientId(cid);
+    const found = clients.find((c) => c.id === cid);
+    if (found) {
+      setInvClientName(found.name);
+      setInvClientBusiness(found.company || found.name);
+      setInvClientEmail(found.email || '');
+      setInvItems([{ description: found.services || 'Services', amount: Number(found.project_value) || 0 }]);
+    }
+  };
+
+  const handleCreateInvoice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const validItems = invItems.filter((it) => it.description.trim() && Number(it.amount) > 0);
+    if (!invClientName.trim() || validItems.length === 0) {
+      showError('Select or enter a client and at least one payment item.');
+      return;
+    }
+
+    const total = validItems.reduce((s, it) => s + Number(it.amount), 0);
+    const id = crypto.randomUUID();
+    const invNum = `INV-${invMonth.replace('-', '')}-${String(invoices.length + 1).padStart(3, '0')}`;
+    const newInv: Invoice = {
+      id,
+      user_id: user.id,
+      client_id: invClientId || null,
+      client_name: invClientName.trim(),
+      client_business: invClientBusiness.trim() || invClientName.trim(),
+      client_email: invClientEmail.trim(),
+      invoice_number: invNum,
+      invoice_month: invMonth,
+      due_date: invDueDate || null,
+      items: validItems.map((it) => ({ description: it.description.trim(), amount: Number(it.amount) })),
+      total_amount: total,
+      status: 'unpaid',
+      sent_at: null,
+      paid_at: null,
+      notes: invNotes.trim(),
+      created_at: new Date().toISOString(),
+    };
+
+    const nextInvs = [newInv, ...invoices];
+    setInvoices(nextInvs);
+    writeCache(invoiceCacheKey, nextInvs);
+    setInvoiceModalOpen(false);
+    setTab('invoices');
+
+    await mutateWithOfflineSync({
+      table: 'invoices',
+      action: 'insert',
+      payload: {
+        id,
+        user_id: user.id,
+        client_id: newInv.client_id,
+        client_name: newInv.client_name,
+        client_business: newInv.client_business,
+        client_email: newInv.client_email,
+        invoice_number: newInv.invoice_number,
+        invoice_month: newInv.invoice_month,
+        due_date: newInv.due_date,
+        items: newInv.items,
+        total_amount: newInv.total_amount,
+        status: 'unpaid',
+        notes: newInv.notes,
+      },
+    });
+    success(`Invoice ${invNum} created & saved!`);
+  };
+
+  const handleSendInvoiceEmail = async (inv: Invoice, isPaidReceipt: boolean) => {
+    if (!inv.client_email) {
+      showError('No email saved for this client. Edit the client to add their email first.');
+      return;
+    }
+    openInvoiceEmail(inv, isPaidReceipt, currency);
+    if (!isPaidReceipt) {
+      const nowISO = new Date().toISOString();
+      const next = invoices.map((x) => (x.id === inv.id ? { ...x, sent_at: nowISO } : x));
+      setInvoices(next);
+      writeCache(invoiceCacheKey, next);
+      await mutateWithOfflineSync({
+        table: 'invoices',
+        action: 'update',
+        payload: { sent_at: nowISO },
+        match: { id: inv.id },
+      });
+    }
+    success(isPaidReceipt ? 'Paid status email opened — ready to send!' : 'Invoice email opened — ready to send!');
+  };
+
+  const markInvoicePaid = async (inv: Invoice) => {
+    if (!user || inv.status === 'paid') return;
+    const nowISO = new Date().toISOString();
+    const nextInvs = invoices.map((x) => (x.id === inv.id ? { ...x, status: 'paid' as const, paid_at: nowISO } : x));
+    setInvoices(nextInvs);
+    writeCache(invoiceCacheKey, nextInvs);
+
+    await mutateWithOfflineSync({
+      table: 'invoices',
+      action: 'update',
+      payload: { status: 'paid', paid_at: nowISO },
+      match: { id: inv.id },
+    });
+
+    // Update client's total amount_paid so Business Revenue reflects this paid invoice
+    if (inv.client_id && Number(inv.total_amount) > 0) {
+      const targetClient = clients.find((c) => c.id === inv.client_id);
+      if (targetClient) {
+        const newPaid = Number(targetClient.amount_paid) + Number(inv.total_amount);
+        const nextClients = clients.map((c) => (c.id === targetClient.id ? { ...c, amount_paid: newPaid, payment_status: 'paid' as const } : c));
+        setClients(nextClients);
+        writeCache(clientCacheKey, nextClients);
+        await mutateWithOfflineSync({
+          table: 'clients',
+          action: 'update',
+          payload: { amount_paid: newPaid, payment_status: 'paid' },
+          match: { id: targetClient.id },
+        });
+      }
+    }
+    success(`Invoice ${inv.invoice_number} marked PAID & added to Business Balance!`);
+  };
+
+  // Business Expenses (Tools, Employees, Outsource)
+  const handleAddBizExpense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const numeric = Number(bizExpAmount);
+    if (!bizExpTitle.trim() || !numeric || numeric <= 0) {
+      showError('Enter expense title and a valid amount.');
+      return;
+    }
+    const id = crypto.randomUUID();
+    const record: BusinessExpense = {
+      id,
+      user_id: user.id,
+      expense_date: bizExpDate,
+      category: bizExpCategory,
+      title: bizExpTitle.trim(),
+      amount: numeric,
+      notes: bizExpNotes.trim(),
+      created_at: new Date().toISOString(),
+    };
+    const next = [record, ...bizExpenses];
+    setBizExpenses(next);
+    writeCache(bizExpCacheKey, next);
+    setBizExpTitle('');
+    setBizExpAmount('');
+    setBizExpNotes('');
+    setBizExpModalOpen(false);
+
+    await mutateWithOfflineSync({
+      table: 'business_expenses',
+      action: 'insert',
+      payload: {
+        id,
+        user_id: user.id,
+        expense_date: record.expense_date,
+        category: record.category,
+        title: record.title,
+        amount: record.amount,
+        notes: record.notes,
+      },
+    });
+    success(`Business expense recorded: ${formatCurrency(numeric, currency)} (${record.category})`);
+  };
+
+  const deleteBizExpense = async (id: string) => {
+    const next = bizExpenses.filter((e) => e.id !== id);
+    setBizExpenses(next);
+    writeCache(bizExpCacheKey, next);
+    await mutateWithOfflineSync({ table: 'business_expenses', action: 'delete', match: { id } });
+    success('Business expense removed.');
+  };
+
+  // Shift Remaining Business Balance -> Personal Account (zeros out Business Balance!)
+  const handleShiftToPersonal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const numeric = Number(shiftAmount);
+    if (!numeric || numeric <= 0) {
+      showError('Enter a valid amount to shift to Personal Account.');
+      return;
+    }
+    const today = getTodayISO();
+    const nowISO = new Date().toISOString();
+
+    const bizId = crypto.randomUUID();
+    const bizTransfer: BusinessExpense = {
+      id: bizId,
+      user_id: user.id,
+      expense_date: today,
+      category: 'Transfer to Personal',
+      title: shiftNote.trim() || 'Transferred to Personal Account',
+      amount: numeric,
+      notes: 'Shifted to Personal Finance',
+      created_at: nowISO,
+    };
+    const nextBiz = [bizTransfer, ...bizExpenses];
+    setBizExpenses(nextBiz);
+    writeCache(bizExpCacheKey, nextBiz);
+
+    const txId = crypto.randomUUID();
+    const txKey = `tx-${user.id}`;
+    const personalIn: Transaction = {
+      id: txId,
+      user_id: user.id,
+      type: 'income',
+      amount: numeric,
+      category: 'From Business Account',
+      transaction_date: today,
+      payment_method: 'Business Transfer',
+      description: shiftNote.trim() || 'Transferred from Business Account',
+      created_at: nowISO,
+    };
+    writeCache(txKey, [personalIn, ...readCache<Transaction[]>(txKey, [])]);
+
+    setShiftModalOpen(false);
+    setShiftAmount('');
+
+    await Promise.all([
+      mutateWithOfflineSync({
+        table: 'business_expenses',
+        action: 'insert',
+        payload: {
+          id: bizId,
+          user_id: user.id,
+          expense_date: today,
+          category: 'Transfer to Personal',
+          title: bizTransfer.title,
+          amount: numeric,
+          notes: bizTransfer.notes,
+        },
+      }),
+      mutateWithOfflineSync({
+        table: 'transactions',
+        action: 'insert',
+        payload: {
+          id: txId,
+          user_id: user.id,
+          type: 'income',
+          amount: numeric,
+          category: 'From Business Account',
+          transaction_date: today,
+          payment_method: 'Business Transfer',
+          description: personalIn.description,
+        },
+      }),
+    ]);
+
+    success(`Shifted ${formatCurrency(numeric, currency)} to your Personal Account!`);
+  };
+
+  const confirmDeleteClient = async () => {
+    if (!deleteTarget) return;
+    const next = clients.filter((c) => c.id !== deleteTarget.id);
+    setClients(next);
+    writeCache(clientCacheKey, next);
+    await mutateWithOfflineSync({ table: 'clients', action: 'delete', match: { id: deleteTarget.id } });
+    success('Client deleted.');
+    setDeleteTarget(null);
+  };
+
+  const confirmDeleteInvoice = async () => {
+    if (!deleteInvoiceTarget) return;
+    const next = invoices.filter((i) => i.id !== deleteInvoiceTarget.id);
+    setInvoices(next);
+    writeCache(invoiceCacheKey, next);
+    await mutateWithOfflineSync({ table: 'invoices', action: 'delete', match: { id: deleteInvoiceTarget.id } });
+    success('Invoice deleted.');
+    setDeleteInvoiceTarget(null);
+  };
+
+  const totalRevenue = clients.reduce((s, c) => s + Number(c.amount_paid), 0);
+  const totalOperatingExpenses = bizExpenses
+    .filter((e) => e.category !== 'Transfer to Personal')
+    .reduce((s, e) => s + Number(e.amount), 0);
+  const totalShiftedToPersonal = bizExpenses
+    .filter((e) => e.category === 'Transfer to Personal')
+    .reduce((s, e) => s + Number(e.amount), 0);
+  const availableBusinessBalance = Math.max(0, totalRevenue - totalOperatingExpenses - totalShiftedToPersonal);
+  const monthlyClientsCount = clients.filter((c) => c.billing_type === 'monthly' && c.status === 'active').length;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold sm:text-3xl">Business, Clients &amp; Invoices</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-atlas-muted">
+            Client revenue, business expenses (tools, employees, outsource), PDF invoices &amp; shift profit to Personal Account.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => setSummaryModalOpen(true)} className="atlas-btn-secondary">
+            <BarChart3 className="h-4 w-4 text-emerald-600" /> Summary
+          </button>
+          <button onClick={() => setBizExpModalOpen(true)} className="atlas-btn-secondary">
+            <TrendingDown className="h-4 w-4 text-rose-500" /> + Business Expense
+          </button>
+          <button onClick={() => openInvoiceBuilder()} className="atlas-btn-secondary">
+            <FileText className="h-4 w-4 text-emerald-600" /> Create Invoice
+          </button>
+          <button onClick={openNewClient} className="atlas-btn-primary">
+            <Plus className="h-4 w-4" /> Add Client
+          </button>
+        </div>
+      </div>
+
+      {/* Business Account Balance & Shift to Personal Banner */}
+      <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-[#046A38] via-[#0B8F4B] to-[#34B84A] p-5 text-white shadow-glow">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#D9F99D]">
+              Available Business Balance
+            </p>
+            <h2 className="mt-1 text-3xl font-extrabold">{formatCurrency(availableBusinessBalance, currency)}</h2>
+            <p className="mt-1 text-xs text-emerald-50/90">
+              Revenue In: {formatCurrency(totalRevenue, currency)} • Expenses Out:{' '}
+              {formatCurrency(totalOperatingExpenses, currency)} • Shifted to Personal:{' '}
+              {formatCurrency(totalShiftedToPersonal, currency)}
+            </p>
+          </div>
+          <button
+            onClick={() => {
+              setShiftAmount(String(availableBusinessBalance));
+              setShiftModalOpen(true);
+            }}
+            disabled={availableBusinessBalance <= 0}
+            className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#046A38] shadow-sm transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <ArrowRightLeft className="h-4 w-4" /> Shift to Personal Account
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: 'Total Clients', val: String(clients.length), cls: '' },
+          { label: 'Active Monthly Retainers', val: String(monthlyClientsCount), cls: 'text-emerald-600 dark:text-emerald-400' },
+          { label: 'Business Expenses Out', val: formatCurrency(totalOperatingExpenses, currency), cls: 'text-rose-500' },
+          { label: 'Shifted to Personal', val: formatCurrency(totalShiftedToPersonal, currency), cls: 'text-emerald-700 dark:text-emerald-300' },
+        ].map((kpi) => (
+          <div key={kpi.label} className="atlas-card p-4">
+            <p className="text-xs text-slate-500 dark:text-atlas-muted">{kpi.label}</p>
+            <p className={`mt-1 text-xl font-bold ${kpi.cls}`}>{kpi.val}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => setTab('clients')}
+          className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            tab === 'clients' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'
+          }`}
+        >
+          Clients ({clients.length})
+        </button>
+        <button
+          onClick={() => setTab('invoices')}
+          className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            tab === 'invoices' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'
+          }`}
+        >
+          Invoices ({invoices.length})
+        </button>
+        <button
+          onClick={() => setTab('expenses')}
+          className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            tab === 'expenses' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'
+          }`}
+        >
+          Business Expenses &amp; Transfers ({bizExpenses.length})
+        </button>
+      </div>
+
+      {/* CLIENTS TAB */}
+      {tab === 'clients' &&
+        (clients.length === 0 ? (
+          <EmptyState
+            icon={Briefcase}
+            title="No clients yet"
+            description="Add a Monthly or One-Time client to track payments and generate PDF invoices."
+            actionLabel="Add Client"
+            onAction={openNewClient}
+          />
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {clients.map((c) => {
+              const isMonthly = c.billing_type === 'monthly';
+              const billMonth = getBillMonth(c.id);
+              const paidSelectedMonth = isMonthly && isClientPaidForMonth(c.id, billMonth);
+              const pending = Math.max(0, Number(c.project_value) - Number(c.amount_paid));
+
+              return (
+                <div key={c.id} className="atlas-card flex flex-col justify-between p-5">
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-bold">{c.name}</h3>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                              isMonthly
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-sky-500/15 text-sky-700 dark:text-sky-400'
+                            }`}
+                          >
+                            {isMonthly && <Repeat className="h-3 w-3" />}
+                            {isMonthly ? 'Monthly' : 'One-Time'}
+                          </span>
+                          {c.status === 'completed' && (
+                            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              Project Ended
+                            </span>
+                          )}
+                        </div>
+                        {c.company && (
+                          <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
+                            <Building2 className="h-3.5 w-3.5" /> {c.company}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => openEditClient(c)}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600"
+                          title="Edit client"
+                        >
+                          <Edit3 className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteTarget(c)}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-500"
+                          title="Delete client"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {c.services && <p className="mt-2 text-xs text-slate-500 dark:text-atlas-muted">{c.services}</p>}
+
+                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-emerald-50/50 p-3 text-xs dark:bg-atlas-secondary">
+                      <div>
+                        <span className="text-slate-500">{isMonthly ? 'Monthly Fee' : 'Project Value'}</span>
+                        <p className="font-bold">{formatCurrency(Number(c.project_value), currency)}</p>
+                      </div>
+                      <div>
+                        {isMonthly ? (
+                          <>
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-[11px] text-slate-500">Bill Month</span>
+                              <input
+                                type="month"
+                                value={billMonth}
+                                onChange={(e) => setBillMonth(c.id, e.target.value)}
+                                className="rounded-lg border border-emerald-950/15 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-atlas-card dark:text-slate-200"
+                                title="Change billing month"
+                              />
+                            </div>
+                            <p className={`mt-1 font-bold ${paidSelectedMonth ? 'text-emerald-600' : 'text-amber-600'}`}>
+                              {paidSelectedMonth ? 'PAID ✓' : 'Unpaid'}
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-slate-500">Pending</span>
+                            <p className={`font-bold ${pending > 0 ? 'text-rose-500' : 'text-emerald-600'}`}>
+                              {formatCurrency(pending, currency)}
+                            </p>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-slate-500">
+                      {c.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" /> {c.email}</span>}
+                      {c.phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" /> {c.phone}</span>}
+                      {c.follow_up_date && <span className="flex items-center gap-1 text-emerald-600"><Calendar className="h-3 w-3" /> Follow-up: {c.follow_up_date}</span>}
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="mt-4 flex flex-wrap gap-2 border-t border-emerald-950/10 pt-3 dark:border-slate-800">
+                    <button onClick={() => openInvoiceBuilder(c, isMonthly ? billMonth : undefined)} className="atlas-btn-secondary py-1.5 text-xs">
+                      <FileText className="h-3.5 w-3.5" /> Invoice
+                    </button>
+                    {isMonthly && c.status !== 'completed' && !paidSelectedMonth && (
+                      <button onClick={() => markMonthlyPaid(c, billMonth)} className="atlas-btn-primary py-1.5 text-xs">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Mark {formatInvoiceMonthLabel(billMonth).split(' ')[0]} Paid
+                      </button>
+                    )}
+                    {c.status !== 'completed' && (
+                      <button
+                        onClick={() => endClientProject(c)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-rose-500/30 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400"
+                      >
+                        <XCircle className="h-3.5 w-3.5" /> End Project
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+
+      {/* INVOICES TAB */}
+      {tab === 'invoices' &&
+        (invoices.length === 0 ? (
+          <EmptyState
+            icon={FileText}
+            title="No invoices generated yet"
+            description="Create a clean PDF invoice with your NayaPay account details (03302079066 — Muhammad Ammar Fakhar)."
+            actionLabel="Create Invoice"
+            onAction={() => openInvoiceBuilder()}
+          />
+        ) : (
+          <div className="space-y-3">
+            {invoices.map((inv) => {
+              const isPaid = inv.status === 'paid';
+              return (
+                <div key={inv.id} className="atlas-card flex flex-wrap items-center justify-between gap-4 p-5">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold">{inv.invoice_number}</span>
+                      <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                        {inv.client_business || inv.client_name}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          isPaid ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-700'
+                        }`}
+                      >
+                        {isPaid ? 'PAID' : 'UNPAID'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Month: <strong>{formatInvoiceMonthLabel(inv.invoice_month)}</strong>
+                      {inv.due_date ? <> • Due: <strong className="text-amber-700 dark:text-amber-400">{inv.due_date}</strong></> : null} • Total:{' '}
+                      <strong className="text-slate-900 dark:text-white">
+                        {formatCurrency(Number(inv.total_amount), currency)}
+                      </strong>
+                      {inv.client_email ? ` • ${inv.client_email}` : ''}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => downloadInvoicePDF(inv, currency)}
+                      className="atlas-btn-secondary py-1.5 text-xs"
+                    >
+                      <Download className="h-3.5 w-3.5" /> {isPaid ? 'Paid PDF' : 'PDF'}
+                    </button>
+
+                    {!isPaid ? (
+                      <>
+                        <button
+                          onClick={() => handleSendInvoiceEmail(inv, false)}
+                          className="atlas-btn-secondary py-1.5 text-xs"
+                        >
+                          <Send className="h-3.5 w-3.5" /> Send Invoice Email
+                        </button>
+                        <button
+                          onClick={() => markInvoicePaid(inv)}
+                          className="atlas-btn-primary py-1.5 text-xs"
+                        >
+                          <CheckSquare className="h-3.5 w-3.5" /> Payment Completed
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => handleSendInvoiceEmail(inv, true)}
+                        className="atlas-btn-primary py-1.5 text-xs"
+                      >
+                        <Mail className="h-3.5 w-3.5" /> Send Paid Status Email
+                      </button>
+                    )}
+
+                    <button
+                      onClick={() => setDeleteInvoiceTarget(inv)}
+                      className="rounded-lg p-1.5 text-slate-400 hover:text-rose-500"
+                      title="Delete invoice"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+
+      {/* BUSINESS EXPENSES & TRANSFERS TAB */}
+      {tab === 'expenses' &&
+        (bizExpenses.length === 0 ? (
+          <EmptyState
+            icon={TrendingDown}
+            title="No business expenses or transfers yet"
+            description="Log tools, employee salaries, outsource charges, or shift your business profit to your Personal Account."
+            actionLabel="+ Business Expense"
+            onAction={() => setBizExpModalOpen(true)}
+          />
+        ) : (
+          <div className="atlas-card divide-y divide-emerald-950/10 p-5 dark:divide-slate-800">
+            {bizExpenses.map((e) => {
+              const isShift = e.category === 'Transfer to Personal';
+              return (
+                <div key={e.id} className="flex items-center justify-between gap-4 py-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-bold">{e.title}</p>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          isShift
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                            : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {e.category}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {e.expense_date} {e.notes && `• ${e.notes}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className={`text-sm font-bold ${isShift ? 'text-emerald-600' : 'text-rose-500'}`}>
+                      -{formatCurrency(Number(e.amount), currency)}
+                    </span>
+                    <button onClick={() => deleteBizExpense(e.id)} className="text-slate-400 hover:text-rose-500">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+
+      {/* Business Financial Summary Modal */}
+      <Modal
+        open={summaryModalOpen}
+        onClose={() => setSummaryModalOpen(false)}
+        title="Business Money Summary"
+        subtitle="Complete overview of all money received, expenses paid, and transfers to Personal Account."
+        maxWidth="max-w-2xl"
+      >
+        {(() => {
+          const inEntries = [
+            ...invoices
+              .filter((inv) => inv.status === 'paid' && Number(inv.total_amount) > 0)
+              .map((inv) => ({
+                id: `inv-${inv.id}`,
+                date: (inv.paid_at || inv.created_at).slice(0, 10),
+                title: `${inv.client_business || inv.client_name} (${inv.invoice_number})`,
+                category: formatInvoiceMonthLabel(inv.invoice_month),
+                amount: Number(inv.total_amount),
+                flow: 'in' as const,
+              })),
+            ...clients
+              .filter(
+                (c) =>
+                  Number(c.amount_paid) > 0 &&
+                  !invoices.some((inv) => inv.client_id === c.id && inv.status === 'paid')
+              )
+              .map((c) => ({
+                id: `cli-${c.id}`,
+                date: c.updated_at.slice(0, 10),
+                title: c.company ? `${c.company} (${c.name})` : c.name,
+                category: c.services || 'Client Payment',
+                amount: Number(c.amount_paid),
+                flow: 'in' as const,
+              })),
+          ];
+
+          const outEntries = bizExpenses.map((e) => ({
+            id: `exp-${e.id}`,
+            date: e.expense_date,
+            title: e.title,
+            category: e.category,
+            amount: Number(e.amount),
+            flow: 'out' as const,
+          }));
+
+          const combinedLedger = [...inEntries, ...outEntries].sort((a, b) => b.date.localeCompare(a.date));
+
+          const categoryTotals: Record<string, number> = {};
+          bizExpenses
+            .filter((e) => e.category !== 'Transfer to Personal')
+            .forEach((e) => {
+              categoryTotals[e.category] = (categoryTotals[e.category] || 0) + Number(e.amount);
+            });
+
+          return (
+            <div className="space-y-5">
+              {/* Top 4 Numbers */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl bg-emerald-500/10 p-3">
+                  <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">Total Aaye (In)</p>
+                  <p className="mt-1 text-base font-extrabold text-emerald-700 dark:text-emerald-300">
+                    +{formatCurrency(totalRevenue, currency)}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-rose-500/10 p-3">
+                  <p className="text-[11px] font-semibold text-rose-600">Expenses (Out)</p>
+                  <p className="mt-1 text-base font-extrabold text-rose-600">
+                    -{formatCurrency(totalOperatingExpenses, currency)}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-sky-500/10 p-3">
+                  <p className="text-[11px] font-semibold text-sky-700 dark:text-sky-400">To Personal</p>
+                  <p className="mt-1 text-base font-extrabold text-sky-700 dark:text-sky-300">
+                    -{formatCurrency(totalShiftedToPersonal, currency)}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-gradient-to-br from-[#046A38] to-[#0FA958] p-3 text-white">
+                  <p className="text-[11px] font-semibold text-[#D9F99D]">Net Remaining</p>
+                  <p className="mt-1 text-base font-extrabold">{formatCurrency(availableBusinessBalance, currency)}</p>
+                </div>
+              </div>
+
+              {/* Expense Breakdown by Category */}
+              {Object.keys(categoryTotals).length > 0 && (
+                <div>
+                  <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Business Expenses Breakdown
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(categoryTotals).map(([cat, amt]) => (
+                      <span
+                        key={cat}
+                        className="rounded-xl border border-rose-500/20 bg-rose-500/5 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400"
+                      >
+                        {cat}: {formatCurrency(amt, currency)}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Full Money In / Money Out Ledger */}
+              <div>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Complete Ledger (Aaye &amp; Gaye)
+                </p>
+                {combinedLedger.length === 0 ? (
+                  <p className="rounded-xl bg-slate-50 py-6 text-center text-xs text-slate-500 dark:bg-atlas-secondary">
+                    No business payments or expenses recorded yet.
+                  </p>
+                ) : (
+                  <div className="max-h-72 divide-y divide-emerald-950/10 overflow-y-auto rounded-xl border border-emerald-950/10 px-3 dark:divide-slate-800 dark:border-slate-800">
+                    {combinedLedger.map((row) => (
+                      <div key={row.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                        <div>
+                          <p className="font-semibold">{row.title}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {row.date} • {row.category}
+                          </p>
+                        </div>
+                        <span
+                          className={`shrink-0 font-bold ${
+                            row.flow === 'in' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'
+                          }`}
+                        >
+                          {row.flow === 'in' ? '+' : '-'}
+                          {formatCurrency(row.amount, currency)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
+
+      {/* Add Business Expense Modal */}
+      <Modal
+        open={bizExpModalOpen}
+        onClose={() => setBizExpModalOpen(false)}
+        title="Add Business Expense"
+        subtitle="Deducts directly from your Business Balance (Tools, Employees, Outsource)."
+      >
+        <form onSubmit={handleAddBizExpense} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Category</label>
+              <select
+                value={bizExpCategory}
+                onChange={(e) => setBizExpCategory(e.target.value as BusinessExpense['category'])}
+                className="atlas-input"
+              >
+                <option value="Tools & Software">Tools &amp; Software</option>
+                <option value="Employee Salary">Employee Salary</option>
+                <option value="Outsource Project">Outsource Project</option>
+                <option value="Marketing / Ads">Marketing / Ads</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Date</label>
+              <input type="date" required value={bizExpDate} onChange={(e) => setBizExpDate(e.target.value)} className="atlas-input" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Description / Who Paid</label>
+              <input required value={bizExpTitle} onChange={(e) => setBizExpTitle(e.target.value)} className="atlas-input" placeholder="e.g. Ahrefs Tool, Dev Salary, Logo Outsource" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Amount ({currency})</label>
+              <input type="number" required min={1} value={bizExpAmount} onChange={(e) => setBizExpAmount(e.target.value)} className="atlas-input" />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">Notes (optional)</label>
+            <input value={bizExpNotes} onChange={(e) => setBizExpNotes(e.target.value)} className="atlas-input" />
+          </div>
+          <div className="flex justify-end gap-3">
+            <button type="button" onClick={() => setBizExpModalOpen(false)} className="atlas-btn-secondary">Cancel</button>
+            <button type="submit" className="atlas-btn-primary">Save Expense</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Shift Business Balance -> Personal Account Modal */}
+      <Modal
+        open={shiftModalOpen}
+        onClose={() => setShiftModalOpen(false)}
+        title="Shift Balance to Personal Account"
+        subtitle={`Available Business Balance: ${formatCurrency(availableBusinessBalance, currency)}. Shifting the full amount brings Business Balance to 0 and adds it to Personal Finance (Money In).`}
+      >
+        <form onSubmit={handleShiftToPersonal} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-xs font-medium">Amount to Shift ({currency})</label>
+            <input
+              type="number"
+              required
+              min={1}
+              max={availableBusinessBalance || undefined}
+              value={shiftAmount}
+              onChange={(e) => setShiftAmount(e.target.value)}
+              className="atlas-input"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">Transfer Note</label>
+            <input value={shiftNote} onChange={(e) => setShiftNote(e.target.value)} className="atlas-input" />
+          </div>
+          <div className="flex justify-end gap-3">
+            <button type="button" onClick={() => setShiftModalOpen(false)} className="atlas-btn-secondary">Cancel</button>
+            <button type="submit" className="atlas-btn-primary">
+              <ArrowRightLeft className="h-4 w-4" /> Shift to Personal
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Client Add/Edit Modal */}
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Client' : 'Add Client'}>
+        <form onSubmit={handleSaveClient} className="space-y-4">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setBillingType('monthly')}
+              className={`rounded-xl py-2.5 text-xs font-semibold ${
+                billingType === 'monthly' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'
+              }`}
+            >
+              Monthly Client (Recurring)
+            </button>
+            <button
+              type="button"
+              onClick={() => setBillingType('one_time')}
+              className={`rounded-xl py-2.5 text-xs font-semibold ${
+                billingType === 'one_time' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
+              }`}
+            >
+              One-Time Payment
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Client Name</label>
+              <input required value={name} onChange={(e) => setName(e.target.value)} className="atlas-input" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Client Business Name</label>
+              <input value={company} onChange={(e) => setCompany(e.target.value)} className="atlas-input" placeholder="Shown on invoice header" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Email (for sending invoices)</label>
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="atlas-input" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Phone</label>
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} className="atlas-input" />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">Services</label>
+            <input value={services} onChange={(e) => setServices(e.target.value)} className="atlas-input" placeholder="Web Development, Management, Ads..." />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium">
+                {billingType === 'monthly' ? `Monthly Rate (${currency})` : `Project Value (${currency})`}
+              </label>
+              <input type="number" min={0} value={projectValue} onChange={(e) => setProjectValue(Number(e.target.value))} className="atlas-input" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Amount Paid So Far ({currency})</label>
+              <input type="number" min={0} value={amountPaid} onChange={(e) => setAmountPaid(Number(e.target.value))} className="atlas-input" />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Payment Status</label>
+              <select value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value as Client['payment_status'])} className="atlas-input">
+                <option value="pending">Pending</option>
+                <option value="partial">Partial</option>
+                <option value="paid">Paid</option>
+                <option value="overdue">Overdue</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Project Status</label>
+              <select value={status} onChange={(e) => setStatus(e.target.value as Client['status'])} className="atlas-input">
+                <option value="lead">Lead</option>
+                <option value="active">Active</option>
+                <option value="completed">Project Ended</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Follow-up Date</label>
+              <input type="date" value={followUpDate} onChange={(e) => setFollowUpDate(e.target.value)} className="atlas-input" />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">Notes</label>
+            <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className="atlas-input" />
+          </div>
+          <div className="flex justify-end gap-3">
+            <button type="button" onClick={() => setModalOpen(false)} className="atlas-btn-secondary">Cancel</button>
+            <button type="submit" className="atlas-btn-primary">{editing ? 'Update Client' : 'Save Client'}</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Create Invoice Modal */}
+      <Modal
+        open={invoiceModalOpen}
+        onClose={() => setInvoiceModalOpen(false)}
+        title="Create Client Invoice"
+        subtitle="Generates a downloadable PDF invoice with your NayaPay payment details."
+        maxWidth="max-w-2xl"
+      >
+        <form onSubmit={handleCreateInvoice} className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Select Saved Client</label>
+              <select
+                value={invClientId}
+                onChange={(e) => handleSelectInvoiceClient(e.target.value)}
+                className="atlas-input"
+              >
+                <option value="">-- Choose client or type below --</option>
+                {clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.company ? `${c.company} (${c.name})` : c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Invoice &amp; Payment Month</label>
+              <input type="month" required value={invMonth} onChange={(e) => setInvMonth(e.target.value)} className="atlas-input" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Due Date</label>
+              <input type="date" required value={invDueDate} onChange={(e) => setInvDueDate(e.target.value)} className="atlas-input" />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Recipient Business Name</label>
+              <input
+                required
+                value={invClientBusiness}
+                onChange={(e) => setInvClientBusiness(e.target.value)}
+                className="atlas-input"
+                placeholder="Client Business Name"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Client Name</label>
+              <input required value={invClientName} onChange={(e) => setInvClientName(e.target.value)} className="atlas-input" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Client Email</label>
+              <input type="email" value={invClientEmail} onChange={(e) => setInvClientEmail(e.target.value)} className="atlas-input" />
+            </div>
+          </div>
+
+          {/* Line Items */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold">Payment Items</label>
+              <button
+                type="button"
+                onClick={() => setInvItems([...invItems, { description: '', amount: 0 }])}
+                className="text-xs font-semibold text-emerald-600 hover:underline"
+              >
+                + Add Item
+              </button>
+            </div>
+            {invItems.map((it, idx) => (
+              <div key={idx} className="flex gap-2">
+                <input
+                  required
+                  value={it.description}
+                  onChange={(e) =>
+                    setInvItems(invItems.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x)))
+                  }
+                  placeholder="Service / Milestone description"
+                  className="atlas-input flex-1"
+                />
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={it.amount || ''}
+                  onChange={(e) =>
+                    setInvItems(invItems.map((x, i) => (i === idx ? { ...x, amount: Number(e.target.value) } : x)))
+                  }
+                  placeholder={currency}
+                  className="atlas-input w-32"
+                />
+                {invItems.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setInvItems(invItems.filter((_, i) => i !== idx))}
+                    className="rounded-xl px-2 text-rose-500 hover:bg-rose-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          {/* Embedded Payment Details Preview */}
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs">
+            <p className="font-bold text-emerald-700 dark:text-emerald-400">Payment Details Included on Invoice:</p>
+            <p className="mt-1">
+              <strong>Account Holder:</strong> {PAYMENT_ACCOUNT.accountTitle} •{' '}
+              <strong>Account:</strong> {PAYMENT_ACCOUNT.bankName} •{' '}
+              <strong>Number:</strong> {PAYMENT_ACCOUNT.accountNumber}
+            </p>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-medium">Notes (optional)</label>
+            <input value={invNotes} onChange={(e) => setInvNotes(e.target.value)} className="atlas-input" placeholder="Thank you for your business!" />
+          </div>
+
+          <div className="flex items-center justify-between border-t border-emerald-950/10 pt-4 dark:border-slate-800">
+            <p className="text-sm font-bold">
+              Total: {formatCurrency(invItems.reduce((s, it) => s + Number(it.amount || 0), 0), currency)}
+            </p>
+            <div className="flex gap-3">
+              <button type="button" onClick={() => setInvoiceModalOpen(false)} className="atlas-btn-secondary">Cancel</button>
+              <button type="submit" className="atlas-btn-primary">Save Invoice</button>
+            </div>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteClient}
+        title="Delete Client"
+        message={`Delete client "${deleteTarget?.name}"?`}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteInvoiceTarget)}
+        onClose={() => setDeleteInvoiceTarget(null)}
+        onConfirm={confirmDeleteInvoice}
+        title="Delete Invoice"
+        message={`Delete invoice "${deleteInvoiceTarget?.invoice_number}"?`}
+      />
+    </div>
+  );
+};

@@ -1,0 +1,17 @@
+{
+  "name": "ATLAS — Personal AI Operating System",
+  "short_name": "ATLAS",
+  "description": "Your personal AI operating system for daily productivity, Islamic routines, projects, business, finance, and studies.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#F6FBF8",
+  "theme_color": "#0FA958",
+  "icons": [
+    {
+      "src": "/atlas-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
