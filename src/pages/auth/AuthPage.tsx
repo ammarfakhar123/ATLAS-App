@@ -110,15 +110,21 @@ export const AuthPage: React.FC<{ initialMode?: AuthMode }> = ({ initialMode = '
         </p>
       </div>
 
-      {/* Right Auth Form */}
-      <div className="flex flex-1 flex-col items-center justify-center p-6 sm:p-10">
+      {/* Right Auth Form (Edge-to-edge native feel on mobile, card on desktop) */}
+      <div className="flex flex-1 flex-col items-center justify-center px-5 py-8 pt-[calc(2rem+env(safe-area-inset-top))] sm:p-10">
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           className="w-full max-w-md space-y-6"
         >
-          <div className="flex items-center justify-center lg:hidden">
-            <AtlasLogo size="lg" showText />
+          <div className="flex flex-col items-center text-center lg:hidden">
+            <AtlasLogo size="xl" />
+            <span className="mt-2.5 bg-gradient-to-r from-[#046A38] via-[#0FA958] to-[#52C42E] bg-clip-text text-xl font-extrabold tracking-widest text-transparent">
+              ATLAS
+            </span>
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-emerald-700/80 dark:text-emerald-400">
+              Personal AI OS
+            </span>
           </div>
 
           {!isConfigured && (

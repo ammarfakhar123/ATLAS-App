@@ -44,7 +44,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (prefRes.data) {
       const prefs = prefRes.data as UserPreferences;
       setPreferences(prefs);
-      if (prefs.theme === 'dark' || prefs.theme === 'light') {
+      const localTheme = localStorage.getItem('atlas-theme');
+      if (!localTheme && (prefs.theme === 'dark' || prefs.theme === 'light')) {
         setTheme(prefs.theme);
       }
     }

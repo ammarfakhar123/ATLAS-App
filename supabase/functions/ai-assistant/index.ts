@@ -140,7 +140,32 @@ NEVER execute destructive actions (like deleting tasks, projects, or accounts) a
       if (!res.ok) throw new Error(data?.error?.message || 'Gemini API error');
       replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'I could not generate a response.';
     } else if (provider === 'groq' && groqKey) {
-      const model = Deno.env.get('GROQ_MODEL') || 'llama-3.3-70b-versatile';
+      let model = Deno.env.get('GROQ_MODEL') || '';
+      if (!model) {
+        try {
+          const mRes = await fetch('https://api.groq.com/openai/v1/models', {
+            headers: { Authorization: `Bearer ${groqKey}` },
+          });
+          if (mRes.ok) {
+            const mJson = await mRes.json();
+            const ids: string[] = (mJson?.data || []).map((m: { id: string }) => m.id);
+            const chatModels = ids.filter(
+              (id) => !id.includes('whisper') && !id.includes('tts') && !id.includes('guard') && !id.includes('embed')
+            );
+            model =
+              [
+                'llama-3.3-70b-versatile',
+                'meta-llama/llama-4-scout-17b-16e-instruct',
+                'llama-3.1-8b-instant',
+                'qwen/qwen3-32b',
+              ].find((p) => chatModels.includes(p)) ||
+              chatModels[0] ||
+              'llama-3.1-8b-instant';
+          }
+        } catch {
+          model = 'llama-3.1-8b-instant';
+        }
+      }
       const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -148,7 +173,7 @@ NEVER execute destructive actions (like deleting tasks, projects, or accounts) a
           Authorization: `Bearer ${groqKey}`,
         },
         body: JSON.stringify({
-          model,
+          model: model || 'llama-3.1-8b-instant',
           messages: [
             { role: 'system', content: systemPrompt },
             ...(body.history || []).slice(-10),
