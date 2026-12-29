@@ -8,6 +8,8 @@ import {
   BarChart3,
   Loader2,
   Settings2,
+  BookOpen,
+  ExternalLink,
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import { useAuth } from '@/contexts/AuthContext';
@@ -30,6 +32,87 @@ import { Modal } from '@/components/ui/Modal';
 
 const PRAYERS: PrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
+interface NamazTarjumaStep {
+  step: string;
+  arabic: string;
+  translit: string;
+  urdu: string;
+  english: string;
+}
+
+const NAMAZ_TARJUMA_STEPS: NamazTarjumaStep[] = [
+  {
+    step: '1. Takbir-e-Tahrimah (شروع نماز)',
+    arabic: 'اللَّهُ أَكْبَرُ',
+    translit: 'Allahu Akbar',
+    urdu: 'اللہ سب سے بڑا ہے۔',
+    english: 'Allah is the Greatest.',
+  },
+  {
+    step: '2. Sana (ثناء)',
+    arabic: 'سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ، وَتَبَارَكَ اسْمُكَ، وَتَعَالَى جَدُّكَ، وَلَا إِلَهَ غَيْرُكَ',
+    translit: 'Subhanaka Allahumma wa bihamdika, wa tabarakasmuka, wa ta‘ala jadduka, wa la ilaha ghairuk',
+    urdu: 'اے اللہ! تو پاک ہے اور تیری ہی تعریف ہے، تیرا نام بڑا بابرکت ہے، تیری شان بہت بلند ہے اور تیرے سوا کوئی معبود نہیں۔',
+    english: 'Glory be to You, O Allah, and praise be to You. Blessed is Your Name, exalted is Your Majesty, and there is none worthy of worship besides You.',
+  },
+  {
+    step: '3. Ta‘awwuz & Tasmiyah (تعوذ اور تسمیہ)',
+    arabic: 'أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ ۝ بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+    translit: 'A‘udhu billahi minash-shaitanir-rajeem. Bismillahir-Rahmanir-Raheem.',
+    urdu: 'میں اللہ کی پناہ مانگتا ہوں شیطان مردود سے۔ شروع اللہ کے نام سے جو بڑا مہربان نہایت رحم والا ہے۔',
+    english: 'I seek refuge in Allah from the accursed Satan. In the name of Allah, the Most Gracious, the Most Merciful.',
+  },
+  {
+    step: '4. Surah Al-Fatihah (سورۃ الفاتحہ — نماز کا خلاصہ)',
+    arabic: 'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ ۝ الرَّحْمَٰنِ الرَّحِيمِ ۝ مَالِكِ يَوْمِ الدِّينِ ۝ إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ ۝ اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ ۝ صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ',
+    translit: 'Alhamdu lillahi Rabbil-‘Alamin, Ar-Rahmanir-Rahim, Maliki yawmid-din, Iyyaka na‘budu wa iyyaka nasta‘in, Ihdinas-siratal-mustaqim, Siratal-ladhina an‘amta ‘alayhim ghayril-maghdubi ‘alayhim wa lad-dallin.',
+    urdu: 'کل حمد اور شکر اللہ کے لیے ہے جو تمام جہانوں کا رب ہے، بڑا مہربان نہایت رحم فرمانے والا، روزِ جزا کا مالک ہے۔ (اے اللہ!) ہم تیری ہی عبادت کرتے ہیں اور تجھ ہی سے مدد مانگتے ہیں۔ ہمیں سیدھے راستے کی ہدایت عطا فرما، ان لوگوں کے راستے کی جن پر تو نے انعام فرمایا، نہ کہ ان کے جن پر غضب ہوا اور نہ گمراہوں کے۔',
+    english: 'All praise is due to Allah, Lord of all worlds — the Most Gracious, the Most Merciful, Master of the Day of Judgment. You alone we worship and You alone we ask for help. Guide us to the straight path — the path of those You have blessed, not those who earned wrath nor those who went astray.',
+  },
+  {
+    step: '5. Ruku (رکوع کی تسبیح)',
+    arabic: 'سُبْحَانَ رَبِّيَ الْعَظِيمِ',
+    translit: 'Subhana Rabbiyal-‘Azim (3x)',
+    urdu: 'پاک ہے میرا رب جو بڑی عظمت والا ہے۔',
+    english: 'Glory be to my Lord, the Most Great.',
+  },
+  {
+    step: '6. Qawmah (رکوع سے اٹھتے ہوئے)',
+    arabic: 'سَمِعَ اللَّهُ لِمَنْ حَمِدَهُ ۝ رَبَّنَا وَلَكَ الْحَمْدُ',
+    translit: 'Sami‘Allahu liman hamidah — Rabbana wa lakal-hamd',
+    urdu: 'اللہ نے اس کی سن لی جس نے اس کی تعریف کی۔ اے ہمارے رب! اور تیرے ہی لیے تمام تعریف ہے۔',
+    english: 'Allah hears whoever praises Him. Our Lord, to You belongs all praise.',
+  },
+  {
+    step: '7. Sajdah (سجدہ کی تسبیح)',
+    arabic: 'سُبْحَانَ رَبِّيَ الْأَعْلَى',
+    translit: 'Subhana Rabbiyal-A‘la (3x)',
+    urdu: 'پاک ہے میرا رب جو سب سے بلند و برتر ہے۔',
+    english: 'Glory be to my Lord, the Most High.',
+  },
+  {
+    step: '8. Tashahhud / At-Tahiyyat (التحیات)',
+    arabic: 'التَّحِيَّاتُ لِلَّهِ وَالصَّلَوَاتُ وَالطَّيِّبَاتُ، السَّلَامُ عَلَيْكَ أَيُّهَا النَّبِيُّ وَرَحْمَةُ اللَّهِ وَبَرَكَاتُهُ، السَّلَامُ عَلَيْنَا وَعَلَى عِبَادِ اللَّهِ الصَّالِحِينَ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ',
+    translit: 'At-tahiyyatu lillahi was-salawatu wat-tayyibat...',
+    urdu: 'تمام قولی، بدنی اور مالی عبادتیں اللہ ہی کے لیے ہیں۔ اے نبی ﷺ! آپ پر سلام ہو اور اللہ کی رحمت اور اس کی برکتیں ہوں۔ ہم پر اور اللہ کے تمام نیک بندوں پر سلام ہو۔ میں گواہی دیتا ہوں کہ اللہ کے سوا کوئی معبود نہیں اور میں گواہی دیتا ہوں کہ محمد ﷺ اللہ کے بندے اور اس کے رسول ہیں۔',
+    english: 'All compliments, prayers, and pure words are due to Allah. Peace be upon you, O Prophet, and the mercy of Allah and His blessings. Peace be upon us and upon the righteous servants of Allah. I bear witness that none has the right to be worshipped except Allah, and I bear witness that Muhammad is His servant and Messenger.',
+  },
+  {
+    step: '9. Durood-e-Ibrahimi (درود ابراہیمی)',
+    arabic: 'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ، اللَّهُمَّ بَارِكْ عَلَى مُحَمَّدٍ وَعَلَى آلِ مُحَمَّدٍ كَمَا بَارَكْتَ عَلَى إِبْرَاهِيمَ وَعَلَى آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ',
+    translit: 'Allahumma salli ‘ala Muhammadin wa ‘ala ali Muhammad...',
+    urdu: 'اے اللہ! رحمت نازل فرما محمد ﷺ پر اور آلِ محمد ﷺ پر، جس طرح تو نے رحمت نازل فرمائی ابراہیمؑ پر اور آلِ ابراہیمؑ پر، بے شک تو تعریف کیا گیا اور بزرگی والا ہے۔ اے اللہ! برکت نازل فرما محمد ﷺ پر اور آلِ محمد ﷺ پر، جس طرح تو نے برکت نازل فرمائی ابراہیمؑ پر اور آلِ ابراہیمؑ پر، بے شک تو تعریف کیا گیا اور بزرگی والا ہے۔',
+    english: 'O Allah, send prayers upon Muhammad and the family of Muhammad as You sent prayers upon Ibrahim and the family of Ibrahim; indeed You are Praiseworthy and Glorious. O Allah, bless Muhammad and the family of Muhammad as You blessed Ibrahim and the family of Ibrahim.',
+  },
+  {
+    step: '10. Dua before Salam & Salam (دعا اور سلام)',
+    arabic: 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ ۝ السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ',
+    translit: 'Rabbana atina fid-dunya hasanatan wa fil-akhirati hasanatan wa qina ‘adhaban-nar. As-salamu ‘alaykum wa rahmatullah.',
+    urdu: 'اے ہمارے رب! ہمیں دنیا میں بھی بھلائی عطا فرما اور آخرت میں بھی بھلائی عطا فرما اور ہمیں آگ کے عذاب سے بچا۔ تم پر سلامتی اور اللہ کی رحمت ہو۔',
+    english: 'Our Lord, grant us good in this world and good in the Hereafter and protect us from the punishment of the Fire. Peace and mercy of Allah be upon you.',
+  },
+];
+
 export const NamazPage: React.FC = () => {
   const { user, prayerSettings, refreshUserData } = useAuth();
   const { success, error: showError, info } = useToast();
@@ -38,6 +121,7 @@ export const NamazPage: React.FC = () => {
   const cachedLoc = getCachedLiveLocation();
 
   const [now, setNow] = useState(new Date());
+  const [namazTab, setNamazTab] = useState<'timings' | 'tarjuma'>('timings');
   const [todayLog, setTodayLog] = useState<PrayerLog | null>(() =>
     readCache<PrayerLog | null>(`prayer-${user?.id || 'anon'}-${today}`, null)
   );
@@ -258,6 +342,64 @@ export const NamazPage: React.FC = () => {
         </button>
       </div>
 
+      {/* Tab Switcher: Timings vs Namaz with Urdu Tarjuma */}
+      <div className="flex gap-2">
+        <button
+          onClick={() => setNamazTab('timings')}
+          className={`rounded-2xl px-4 py-2 text-xs font-semibold transition ${
+            namazTab === 'timings' ? 'bg-emerald-600 text-white shadow-sm' : 'atlas-btn-secondary'
+          }`}
+        >
+          Timings &amp; Tracker
+        </button>
+        <button
+          onClick={() => setNamazTab('tarjuma')}
+          className={`inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-semibold transition ${
+            namazTab === 'tarjuma' ? 'bg-emerald-600 text-white shadow-sm' : 'atlas-btn-secondary'
+          }`}
+        >
+          <BookOpen className="h-3.5 w-3.5" /> Namaz with Urdu Tarjuma
+        </button>
+      </div>
+
+      {namazTab === 'tarjuma' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4">
+            <div>
+              <h2 className="text-sm font-bold text-emerald-800 dark:text-emerald-300">
+                Namaz Step-by-Step with Urdu Tarjuma (Bayan-ul-Quran Study)
+              </h2>
+              <p className="mt-0.5 text-xs text-emerald-700/80 dark:text-emerald-400/80">
+                Understand every word you recite in Salah for deeper khushu.
+              </p>
+            </div>
+            <a
+              href="https://www.tanzeem.org/bayan-ul-quran/"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+            >
+              Dr. Israr Ahmed Bayan-ul-Quran <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+
+          {NAMAZ_TARJUMA_STEPS.map((item) => (
+            <div key={item.step} className="atlas-card p-5">
+              <h3 className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{item.step}</h3>
+              <p dir="rtl" className="font-arabic mt-3 text-right text-2xl leading-[2.3] text-slate-900 dark:text-white">
+                {item.arabic}
+              </p>
+              <p className="mt-2 text-xs italic text-slate-500">{item.translit}</p>
+              <p dir="rtl" className="font-urdu mt-3 border-t border-emerald-950/10 pt-3 text-right text-base text-slate-800 dark:border-slate-800 dark:text-slate-200">
+                {item.urdu}
+              </p>
+              <p className="mt-1.5 text-xs text-slate-500 dark:text-atlas-muted">{item.english}</p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+
       {/* Next Namaz Hero Banner */}
       <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-[#034C29] via-[#0B8F4B] to-[#34B84A] p-6 text-white shadow-glow-emerald">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -382,6 +524,8 @@ export const NamazPage: React.FC = () => {
           </div>
         </div>
       </div>
+        </>
+      )}
 
       {/* Settings Modal */}
       <Modal

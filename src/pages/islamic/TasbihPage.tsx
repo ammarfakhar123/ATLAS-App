@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Repeat, RotateCcw, Volume2, VolumeX, CheckCircle2 } from 'lucide-react';
+import { Repeat, RotateCcw, Volume2, VolumeX, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { supabase } from '@/lib/supabase';
 import { getTodayISO } from '@/lib/utils';
 import type { AzkarItem, AzkarProgress } from '@/types/database';
+import { Modal } from '@/components/ui/Modal';
 
 export const TasbihPage: React.FC = () => {
   const { user } = useAuth();
@@ -14,6 +15,10 @@ export const TasbihPage: React.FC = () => {
   const [selectedId, setSelectedId] = useState<string>('');
   const [progressMap, setProgressMap] = useState<Record<string, AzkarProgress>>({});
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [customModalOpen, setCustomModalOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newArabic, setNewArabic] = useState('');
+  const [newTarget, setNewTarget] = useState(100);
   const audioCtxRef = useRef<AudioContext | null>(null);
 
   const today = getTodayISO();
@@ -138,6 +143,54 @@ export const TasbihPage: React.FC = () => {
     }
   };
 
+  const handleCreateCustomTasbih = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !newTitle.trim()) return;
+    const { data, error } = await supabase
+      .from('azkar')
+      .insert({
+        user_id: user.id,
+        title: newTitle.trim(),
+        arabic_text: newArabic.trim() || newTitle.trim(),
+        transliteration: newTitle.trim(),
+        urdu_translation: '',
+        english_translation: '',
+        reference_note: 'Custom personal Tasbih.',
+        is_sunnah: false,
+        target_count: Math.max(1, Number(newTarget) || 33),
+        category: 'custom',
+        is_custom: true,
+        sort_order: azkarList.length + 1,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      showError(error.message);
+      return;
+    }
+    const created = data as AzkarItem;
+    setAzkarList((prev) => [...prev, created]);
+    setSelectedId(created.id);
+    setNewTitle('');
+    setNewArabic('');
+    setNewTarget(100);
+    setCustomModalOpen(false);
+    success(`Custom Tasbih "${created.title}" created!`);
+  };
+
+  const handleDeleteCustomTasbih = async (item: AzkarItem) => {
+    const { error } = await supabase.from('azkar').delete().eq('id', item.id);
+    if (error) {
+      showError(error.message);
+      return;
+    }
+    const remaining = azkarList.filter((a) => a.id !== item.id);
+    setAzkarList(remaining);
+    if (selectedId === item.id) setSelectedId(remaining[0]?.id || '');
+    success(`Deleted "${item.title}".`);
+  };
+
   const radius = 112;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (pct / 100) * circumference;
@@ -158,14 +211,22 @@ export const TasbihPage: React.FC = () => {
           </p>
         </div>
 
-        <button
-          onClick={() => setSoundEnabled((s) => !s)}
-          className="atlas-btn-secondary"
-          title="Toggle click sound"
-        >
-          {soundEnabled ? <Volume2 className="h-4 w-4 text-emerald-500" /> : <VolumeX className="h-4 w-4" />}
-          Sound {soundEnabled ? 'On' : 'Off'}
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setCustomModalOpen(true)}
+            className="atlas-btn-primary"
+          >
+            <Plus className="h-4 w-4" /> New Tasbih
+          </button>
+          <button
+            onClick={() => setSoundEnabled((s) => !s)}
+            className="atlas-btn-secondary"
+            title="Toggle click sound"
+          >
+            {soundEnabled ? <Volume2 className="h-4 w-4 text-emerald-500" /> : <VolumeX className="h-4 w-4" />}
+            Sound {soundEnabled ? 'On' : 'Off'}
+          </button>
+        </div>
       </div>
 
       {/* Selector */}
@@ -249,8 +310,65 @@ export const TasbihPage: React.FC = () => {
               +1 Count
             </button>
           </div>
+          {selected.is_custom && (
+            <button
+              onClick={() => handleDeleteCustomTasbih(selected)}
+              className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-rose-500 hover:underline"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Delete this custom Tasbih
+            </button>
+          )}
         </div>
       )}
+
+      <Modal
+        open={customModalOpen}
+        onClose={() => setCustomModalOpen(false)}
+        title="Create Custom Tasbih"
+        subtitle="Add your own zikr with any custom count target (33, 100, 500, 1000...)."
+      >
+        <form onSubmit={handleCreateCustomTasbih} className="space-y-4">
+          <div>
+            <label className="mb-1 block text-xs font-medium">Tasbih Name / Zikr</label>
+            <input
+              required
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              className="atlas-input"
+              placeholder="e.g. Ya Hayyu Ya Qayyum / Durood Shareef"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">Arabic Text (optional)</label>
+            <input
+              dir="rtl"
+              value={newArabic}
+              onChange={(e) => setNewArabic(e.target.value)}
+              className="atlas-input font-arabic text-xl"
+              placeholder="يَا حَيُّ يَا قَيُّومُ"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">Target Count</label>
+            <input
+              type="number"
+              min={1}
+              required
+              value={newTarget}
+              onChange={(e) => setNewTarget(Number(e.target.value))}
+              className="atlas-input"
+            />
+          </div>
+          <div className="flex justify-end gap-3">
+            <button type="button" onClick={() => setCustomModalOpen(false)} className="atlas-btn-secondary">
+              Cancel
+            </button>
+            <button type="submit" className="atlas-btn-emerald">
+              Create Tasbih
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };
