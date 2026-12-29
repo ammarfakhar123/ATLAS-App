@@ -40,7 +40,6 @@ import { runSmartTomorrowNotifications } from '@/lib/smartNotifications';
 import type { NotificationItem } from '@/types/database';
 import { cn } from '@/lib/utils';
 import { AtlasLogo } from '@/components/ui/AtlasLogo';
-import { InstallAppButton } from '@/components/ui/InstallAppButton';
 
 interface NavItem {
   to: string;
@@ -341,7 +340,6 @@ export const AppShell: React.FC = () => {
                 {syncState.syncing ? 'Syncing' : `Sync (${syncState.pendingCount})`}
               </button>
             )}
-            <InstallAppButton />
 
             <button
               onClick={handleToggleTheme}
