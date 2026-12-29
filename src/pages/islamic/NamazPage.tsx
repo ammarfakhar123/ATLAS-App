@@ -59,7 +59,7 @@ export const NamazPage: React.FC = () => {
 
   useEffect(() => {
     if (!prayerSettings) {
-      fetchRealTimeLocationAndWeather(false).then((loc) => {
+      fetchRealTimeLocationAndWeather(true).then((loc) => {
         if (loc) {
           setCity(loc.city);
           setCountry(loc.country);

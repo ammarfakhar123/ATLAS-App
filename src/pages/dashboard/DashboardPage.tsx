@@ -150,9 +150,9 @@ export const DashboardPage: React.FC = () => {
     load();
   }, [user?.id, today, monthPrefix]);
 
-  // Real-time automatic location + live Open-Meteo weather (no API key needed)
+  // Real-time automatic GPS location + live Open-Meteo weather (falls back to IP if GPS denied)
   useEffect(() => {
-    fetchRealTimeLocationAndWeather(false).then((data) => {
+    fetchRealTimeLocationAndWeather(true).then((data) => {
       if (data) setLiveLoc(data);
     });
   }, []);
