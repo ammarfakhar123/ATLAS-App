@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { GraduationCap, Plus, Trash2, Clock, BookOpen, CheckCircle2 } from 'lucide-react';
+import { Plus, Trash2, Clock, BookOpen, CheckCircle2, Timer } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { supabase } from '@/lib/supabase';
 import { getTodayISO } from '@/lib/utils';
 import type { Assignment, StudySession, Subject } from '@/types/database';
 import { Modal } from '@/components/ui/Modal';
+import { FocusTimer } from '@/components/study/FocusTimer';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -13,7 +14,7 @@ export const StudyPage: React.FC = () => {
   const { user } = useAuth();
   const { success, error: showError } = useToast();
 
-  const [tab, setTab] = useState<'timetable' | 'assignments' | 'sessions'>('timetable');
+  const [tab, setTab] = useState<'focus' | 'timetable' | 'assignments' | 'sessions'>('focus');
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [sessions, setSessions] = useState<StudySession[]>([]);
@@ -135,6 +136,22 @@ export const StudyPage: React.FC = () => {
     setAssignments((prev) => prev.filter((a) => a.id !== id));
   };
 
+  const handleFocusComplete = async (durationMinutes: number, topic: string, subjectId: string) => {
+    if (!user) return;
+    const { error } = await supabase.from('study_sessions').insert({
+      user_id: user.id,
+      subject_id: subjectId || null,
+      topic,
+      duration_minutes: Math.max(1, durationMinutes),
+      session_date: getTodayISO(),
+    });
+    if (error) showError(error.message);
+    else {
+      success(`Focus session (${durationMinutes} min) complete & saved!`);
+      loadStudy();
+    }
+  };
+
   const totalStudyMins = sessions.reduce((s, x) => s + x.duration_minutes, 0);
 
   return (
@@ -161,8 +178,9 @@ export const StudyPage: React.FC = () => {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {[
+          { id: 'focus' as const, label: 'Focus Counter', icon: Timer },
           { id: 'timetable' as const, label: 'Weekly Timetable' },
           { id: 'assignments' as const, label: 'Assignments & Exams' },
           { id: 'sessions' as const, label: 'Study Sessions' },
@@ -170,16 +188,21 @@ export const StudyPage: React.FC = () => {
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
               tab === t.id
-                ? 'bg-atlas-gold text-slate-950'
-                : 'border border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-atlas-card dark:text-slate-300'
+                ? 'bg-gradient-to-r from-[#0284C7] to-[#2596FF] text-white shadow-sm'
+                : 'border border-sky-950/10 bg-white text-slate-600 hover:border-sky-300 dark:border-sky-900/50 dark:bg-atlas-card dark:text-slate-300'
             }`}
           >
+            {t.icon && <t.icon className="h-3.5 w-3.5" />}
             {t.label}
           </button>
         ))}
       </div>
+
+      {tab === 'focus' && (
+        <FocusTimer subjects={subjects} onFocusComplete={handleFocusComplete} />
+      )}
 
       {tab === 'timetable' && (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
