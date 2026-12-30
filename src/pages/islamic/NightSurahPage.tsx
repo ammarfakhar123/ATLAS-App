@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { MoonStar, Play, Pause, CheckCircle2, Circle, Volume2, Loader2, RefreshCw, BookOpen } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MoonStar, Play, Pause, CheckCircle2, Circle, Volume2, Loader2, RefreshCw, BookOpen, Flame } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { supabase } from '@/lib/supabase';
 import { getTodayISO } from '@/lib/utils';
+import { computeBestStreak, computeCurrentStreak } from '@/lib/streaks';
 import type { NightlyRecitation } from '@/types/database';
 
 interface VerifiedAyah {
@@ -85,11 +86,49 @@ export const NightSurahPage: React.FC = () => {
   const [playingAyah, setPlayingAyah] = useState<number | null>(null);
   const [todayRecord, setTodayRecord] = useState<NightlyRecitation | null>(null);
   const [history, setHistory] = useState<NightlyRecitation[]>([]);
+  const [surahLogs, setSurahLogs] = useState<Record<SurahTabId, string[]>>(() => {
+    try {
+      const raw = localStorage.getItem(`atlas-surah-streaks-${user?.id || 'anon'}`);
+      if (raw) return JSON.parse(raw) as Record<SurahTabId, string[]>;
+    } catch {
+      // ignore
+    }
+    return { baqarah_last2: [], ayat_ul_kursi: [], rahman: [], waqiah: [], mulk: [] };
+  });
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const cacheRef = useRef<Record<string, VerifiedAyah[]>>({});
 
   const today = getTodayISO();
   const currentOption = SURAH_OPTIONS.find((s) => s.id === activeTab) || SURAH_OPTIONS[0];
+  const surahStorageKey = `atlas-surah-streaks-${user?.id || 'anon'}`;
+
+  // Reload per-surah history when user changes
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(surahStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<Record<SurahTabId, string[]>>;
+        setSurahLogs({
+          baqarah_last2: parsed.baqarah_last2 || [],
+          ayat_ul_kursi: parsed.ayat_ul_kursi || [],
+          rahman: parsed.rahman || [],
+          waqiah: parsed.waqiah || [],
+          mulk: parsed.mulk || [],
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }, [surahStorageKey]);
+
+  const persistSurahLogs = (next: Record<SurahTabId, string[]>) => {
+    setSurahLogs(next);
+    try {
+      localStorage.setItem(surahStorageKey, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
 
   const stopAudio = () => {
     audioRef.current?.pause();
@@ -181,15 +220,65 @@ export const NightSurahPage: React.FC = () => {
       .select('*')
       .eq('user_id', user.id)
       .order('recitation_date', { ascending: false })
-      .limit(14)
+      .limit(60)
       .then(({ data }) => {
         if (data) {
           const rows = data as NightlyRecitation[];
           setHistory(rows);
           setTodayRecord(rows.find((r) => r.recitation_date === today) || null);
+
+          // Merge Supabase baqarah_completed dates into baqarah_last2 streak log
+          const dbBaqarahDates = rows.filter((r) => r.baqarah_completed).map((r) => r.recitation_date);
+          if (dbBaqarahDates.length > 0) {
+            setSurahLogs((prev) => {
+              const merged = Array.from(new Set([...(prev.baqarah_last2 || []), ...dbBaqarahDates]));
+              const next = { ...prev, baqarah_last2: merged };
+              try {
+                localStorage.setItem(surahStorageKey, JSON.stringify(next));
+              } catch {
+                // ignore
+              }
+              return next;
+            });
+          }
         }
       });
-  }, [user?.id, today]);
+  }, [user?.id, today, surahStorageKey]);
+
+  const surahStreakStats = useMemo(() => {
+    const stats = {} as Record<SurahTabId, { current: number; best: number; doneToday: boolean }>;
+    for (const opt of SURAH_OPTIONS) {
+      const dateSet = new Set(surahLogs[opt.id] || []);
+      stats[opt.id] = {
+        current: computeCurrentStreak(dateSet),
+        best: computeBestStreak(dateSet),
+        doneToday: dateSet.has(today),
+      };
+    }
+    return stats;
+  }, [surahLogs, today]);
+
+  const toggleActiveSurahToday = async () => {
+    const currentDates = new Set(surahLogs[activeTab] || []);
+    const wasDone = currentDates.has(today);
+    if (wasDone) {
+      currentDates.delete(today);
+    } else {
+      currentDates.add(today);
+    }
+    const nextLogs = { ...surahLogs, [activeTab]: Array.from(currentDates) };
+    persistSurahLogs(nextLogs);
+
+    if (activeTab === 'baqarah_last2') {
+      await updateChecklist('baqarah_completed');
+    } else {
+      success(
+        wasDone
+          ? `${currentOption.label} unchecked for today.`
+          : `${currentOption.label} completed! Streak updated.`
+      );
+    }
+  };
 
   const togglePlay = (ayahIndex: number) => {
     const ayah = ayahs[ayahIndex];
@@ -269,33 +358,56 @@ export const NightSurahPage: React.FC = () => {
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{currentOption.label}</h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-atlas-muted">{currentOption.subtitle}</p>
         </div>
-        <button
-          onClick={() => updateChecklist('baqarah_completed')}
-          className={todayRecord?.baqarah_completed ? 'atlas-btn-emerald' : 'atlas-btn-primary'}
-        >
-          <CheckCircle2 className="h-4 w-4" />
-          {todayRecord?.baqarah_completed ? 'Completed Tonight' : 'Mark Completed'}
-        </button>
+        <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-600 dark:text-amber-400">
+            <Flame className="h-4 w-4" />
+            <span>{surahStreakStats[activeTab]?.current ?? 0}d streak</span>
+          </div>
+          <button
+            onClick={toggleActiveSurahToday}
+            className={surahStreakStats[activeTab]?.doneToday ? 'atlas-btn-emerald' : 'atlas-btn-primary'}
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            {surahStreakStats[activeTab]?.doneToday ? 'Completed Today' : 'Mark Completed'}
+          </button>
+        </div>
       </div>
 
-      {/* Surah Selector Pills */}
+      {/* Surah Selector Pills with Individual Streak Scores */}
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {SURAH_OPTIONS.map((opt) => (
-          <button
-            key={opt.id}
-            onClick={() => setActiveTab(opt.id)}
-            className={`shrink-0 rounded-2xl border px-3.5 py-2 text-left transition ${
-              activeTab === opt.id
-                ? 'border-sky-600 bg-sky-600 text-white shadow-sm'
-                : 'border-sky-950/10 bg-white text-slate-700 hover:bg-sky-50 dark:border-slate-800 dark:bg-atlas-card dark:text-slate-200'
-            }`}
-          >
-            <p className="text-xs font-bold">{opt.label}</p>
-            <p className={`text-[10px] ${activeTab === opt.id ? 'text-sky-100' : 'text-sky-600 dark:text-sky-400'}`}>
-              {opt.timingBadge}
-            </p>
-          </button>
-        ))}
+        {SURAH_OPTIONS.map((opt) => {
+          const st = surahStreakStats[opt.id];
+          return (
+            <button
+              key={opt.id}
+              onClick={() => setActiveTab(opt.id)}
+              className={`shrink-0 rounded-2xl border px-3.5 py-2 text-left transition ${
+                activeTab === opt.id
+                  ? 'border-sky-600 bg-sky-600 text-white shadow-sm'
+                  : 'border-sky-950/10 bg-white text-slate-700 hover:bg-sky-50 dark:border-slate-800 dark:bg-atlas-card dark:text-slate-200'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold">{opt.label}</p>
+                <span
+                  className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    activeTab === opt.id
+                      ? 'bg-white/20 text-white'
+                      : st?.current > 0
+                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                        : 'bg-slate-100 text-slate-400 dark:bg-atlas-secondary'
+                  }`}
+                >
+                  <Flame className="h-2.5 w-2.5" /> {st?.current ?? 0}d
+                </span>
+              </div>
+              <p className={`mt-0.5 text-[10px] ${activeTab === opt.id ? 'text-sky-100' : 'text-sky-600 dark:text-sky-400'}`}>
+                {st?.doneToday ? '✓ Done today • ' : ''}
+                {opt.timingBadge}
+              </p>
+            </button>
+          );
+        })}
       </div>
 
       {/* Play All Control */}

@@ -10,6 +10,8 @@ import {
   Settings2,
   BookOpen,
   ExternalLink,
+  Flame,
+  Trophy,
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import { useAuth } from '@/contexts/AuthContext';
@@ -17,6 +19,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { supabase } from '@/lib/supabase';
 import { mutateWithOfflineSync, readCache, writeCache } from '@/lib/offlineSync';
 import { fetchRealTimeLocationAndWeather, getCachedLiveLocation } from '@/lib/liveLocation';
+import { computeBestStreak, computeCurrentStreak } from '@/lib/streaks';
 import {
   CALCULATION_METHODS,
   CITY_PRESETS,
@@ -324,6 +327,40 @@ export const NamazPage: React.FC = () => {
   const monthlyConsistency = Math.round((monthlyTotal / 150) * 100);
   const todayCompleted = PRAYERS.filter((p) => todayLog?.[p]).length;
 
+  // Individual prayer streaks & Overall 5/5 Namaz streak
+  const prayerStreaks = useMemo(() => {
+    const perPrayer: Record<PrayerKey, number> = {
+      fajr: 0,
+      dhuhr: 0,
+      asr: 0,
+      maghrib: 0,
+      isha: 0,
+    };
+    const allFiveDates = new Set<string>();
+    const anyPrayerDates = new Set<string>();
+
+    for (const p of PRAYERS) {
+      const dates = new Set<string>();
+      historyLogs.forEach((l) => {
+        if (l[p]) dates.add(l.prayer_date);
+      });
+      perPrayer[p] = computeCurrentStreak(dates);
+    }
+
+    historyLogs.forEach((l) => {
+      const count = PRAYERS.filter((p) => l[p]).length;
+      if (count === 5) allFiveDates.add(l.prayer_date);
+      if (count > 0) anyPrayerDates.add(l.prayer_date);
+    });
+
+    return {
+      perPrayer,
+      perfectStreak: computeCurrentStreak(allFiveDates),
+      bestPerfectStreak: computeBestStreak(allFiveDates),
+      activeStreak: computeCurrentStreak(anyPrayerDates),
+    };
+  }, [historyLogs]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -401,24 +438,65 @@ export const NamazPage: React.FC = () => {
         <>
 
       {/* Next Namaz Hero Banner */}
-      <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-r from-[#034C29] via-[#0B8F4B] to-[#34B84A] p-6 text-white shadow-glow-emerald">
+      <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-r from-[#033A6B] via-[#0274BD] to-[#2596FF] p-6 text-white shadow-glow-emerald">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-sky-400">Next Obligatory Prayer</p>
+            <p className="text-xs font-semibold uppercase tracking-widest text-sky-200">Next Obligatory Prayer</p>
             <h2 className="mt-1 text-3xl font-extrabold">
               {formatPrayerName(schedule.nextPrayer)}{' '}
-              <span className="text-lg font-medium text-sky-300">at {formatTimeShort(schedule.nextPrayerTime)}</span>
+              <span className="text-lg font-medium text-sky-200">at {formatTimeShort(schedule.nextPrayerTime)}</span>
             </h2>
             {schedule.currentPrayer && (
-              <p className="mt-1 text-xs text-slate-300">
+              <p className="mt-1 text-xs text-sky-100/90">
                 Current prayer window: <strong>{formatPrayerName(schedule.currentPrayer)}</strong> • Sunrise:{' '}
                 {formatTimeShort(schedule.sunrise)}
               </p>
             )}
           </div>
-          <div className="rounded-2xl border border-sky-500/30 bg-black/30 px-5 py-3 text-center">
-            <p className="text-[11px] uppercase tracking-widest text-sky-400">Countdown</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums">{formatCountdown(schedule.nextPrayerTime, now)}</p>
+          <div className="flex items-center gap-3">
+            <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-center backdrop-blur-sm">
+              <p className="flex items-center justify-center gap-1 text-[11px] uppercase tracking-widest text-amber-200">
+                <Flame className="h-3.5 w-3.5 text-amber-300" /> 5/5 Streak
+              </p>
+              <p className="mt-0.5 text-2xl font-extrabold tabular-nums">
+                {prayerStreaks.perfectStreak} <span className="text-xs font-semibold text-sky-100">days</span>
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/20 bg-black/25 px-5 py-3 text-center">
+              <p className="text-[11px] uppercase tracking-widest text-sky-200">Countdown</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums">{formatCountdown(schedule.nextPrayerTime, now)}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Namaz Streak Summary Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="atlas-card flex items-center gap-3 p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500">
+            <Flame className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-xs text-slate-500 dark:text-atlas-muted">All 5 Namaz Streak</p>
+            <p className="text-lg font-extrabold text-slate-900 dark:text-white">{prayerStreaks.perfectStreak} days</p>
+          </div>
+        </div>
+        <div className="atlas-card flex items-center gap-3 p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-500">
+            <Flame className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-xs text-slate-500 dark:text-atlas-muted">Daily Active Streak</p>
+            <p className="text-lg font-extrabold text-slate-900 dark:text-white">{prayerStreaks.activeStreak} days</p>
+          </div>
+        </div>
+        <div className="atlas-card col-span-2 flex items-center gap-3 p-4 sm:col-span-1">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-500">
+            <Trophy className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-xs text-slate-500 dark:text-atlas-muted">Best 5/5 Streak</p>
+            <p className="text-lg font-extrabold text-slate-900 dark:text-white">{prayerStreaks.bestPerfectStreak} days</p>
           </div>
         </div>
       </div>
@@ -429,6 +507,7 @@ export const NamazPage: React.FC = () => {
           const completed = todayLog?.[key] ?? false;
           const isCurrent = schedule.currentPrayer === key;
           const isNext = schedule.nextPrayer === key;
+          const pStreak = prayerStreaks.perPrayer[key];
 
           return (
             <div
@@ -443,18 +522,30 @@ export const NamazPage: React.FC = () => {
                       : ''
               }`}
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-1">
                 <span className="text-base font-bold">{formatPrayerName(key)}</span>
-                {isNext && (
-                  <span className="rounded-full bg-atlas-gold/20 px-2 py-0.5 text-[10px] font-bold uppercase text-atlas-gold">
-                    Next
+                <div className="flex items-center gap-1">
+                  <span
+                    title={`${formatPrayerName(key)} consecutive streak`}
+                    className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      pStreak > 0
+                        ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                        : 'bg-slate-100 text-slate-400 dark:bg-atlas-secondary'
+                    }`}
+                  >
+                    <Flame className="h-3 w-3" /> {pStreak}d
                   </span>
-                )}
-                {isCurrent && !isNext && (
-                  <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-400">
-                    Current
-                  </span>
-                )}
+                  {isNext && (
+                    <span className="rounded-full bg-atlas-gold/20 px-2 py-0.5 text-[10px] font-bold uppercase text-atlas-gold">
+                      Next
+                    </span>
+                  )}
+                  {isCurrent && !isNext && (
+                    <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-400">
+                      Now
+                    </span>
+                  )}
+                </div>
               </div>
 
               <p className="my-3 text-2xl font-bold tabular-nums">{formatTimeShort(schedule[key])}</p>

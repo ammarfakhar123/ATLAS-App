@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Plus, CheckCircle2, Trash2, Repeat, Info } from 'lucide-react';
+import { BookOpen, Plus, CheckCircle2, Trash2, Repeat, Info, Flame } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { supabase } from '@/lib/supabase';
 import { getTodayISO } from '@/lib/utils';
+import { computeCurrentStreak } from '@/lib/streaks';
 import type { AzkarItem, AzkarProgress } from '@/types/database';
 import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -15,6 +16,7 @@ export const AzkarPage: React.FC = () => {
 
   const [azkarList, setAzkarList] = useState<AzkarItem[]>([]);
   const [progressMap, setProgressMap] = useState<Record<string, AzkarProgress>>({});
+  const [progressHistory, setProgressHistory] = useState<AzkarProgress[]>([]);
   const [filter, setFilter] = useState<'all' | 'istighfar' | 'tasbih' | 'other' | 'custom'>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AzkarItem | null>(null);
@@ -32,16 +34,24 @@ export const AzkarPage: React.FC = () => {
 
   const loadData = async () => {
     if (!user?.id) return;
+    const thirtyAgo = new Date();
+    thirtyAgo.setDate(thirtyAgo.getDate() - 30);
+    const fromISO = thirtyAgo.toISOString().slice(0, 10);
+
     const [azRes, progRes] = await Promise.all([
       supabase.from('azkar').select('*').eq('user_id', user.id).order('sort_order', { ascending: true }),
-      supabase.from('azkar_progress').select('*').eq('user_id', user.id).eq('log_date', today),
+      supabase.from('azkar_progress').select('*').eq('user_id', user.id).gte('log_date', fromISO),
     ]);
     if (azRes.data) setAzkarList(azRes.data as AzkarItem[]);
     if (progRes.data) {
+      const rows = progRes.data as AzkarProgress[];
+      setProgressHistory(rows);
       const map: Record<string, AzkarProgress> = {};
-      (progRes.data as AzkarProgress[]).forEach((p) => {
-        map[p.azkar_id] = p;
-      });
+      rows
+        .filter((p) => p.log_date === today)
+        .forEach((p) => {
+          map[p.azkar_id] = p;
+        });
       setProgressMap(map);
     }
   };
@@ -78,7 +88,13 @@ export const AzkarPage: React.FC = () => {
       showError(error.message);
       return;
     }
-    setProgressMap((prev) => ({ ...prev, [item.id]: data as AzkarProgress }));
+    const updatedRow = data as AzkarProgress;
+    setProgressMap((prev) => ({ ...prev, [item.id]: updatedRow }));
+    setProgressHistory((prev) => {
+      const idx = prev.findIndex((p) => p.azkar_id === item.id && p.log_date === today);
+      if (idx >= 0) return prev.map((p, i) => (i === idx ? updatedRow : p));
+      return [...prev, updatedRow];
+    });
     if (completed && current < item.target_count) {
       success(`${item.title} completed (${item.target_count}/${item.target_count})!`);
     }
@@ -155,6 +171,29 @@ export const AzkarPage: React.FC = () => {
   const completedCount = azkarList.filter((a) => progressMap[a.id]?.completed).length;
   const pct = azkarList.length > 0 ? Math.round((completedCount / azkarList.length) * 100) : 0;
 
+  const azkarStreaks = useMemo(() => {
+    const perItem: Record<string, number> = {};
+    const anyDates = new Set<string>();
+    const datesByAzkar: Record<string, Set<string>> = {};
+
+    progressHistory.forEach((p) => {
+      if (p.completed) {
+        anyDates.add(p.log_date);
+        if (!datesByAzkar[p.azkar_id]) datesByAzkar[p.azkar_id] = new Set<string>();
+        datesByAzkar[p.azkar_id].add(p.log_date);
+      }
+    });
+
+    azkarList.forEach((a) => {
+      perItem[a.id] = computeCurrentStreak(datesByAzkar[a.id] || new Set());
+    });
+
+    return {
+      overall: computeCurrentStreak(anyDates),
+      perItem,
+    };
+  }, [progressHistory, azkarList]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -163,9 +202,14 @@ export const AzkarPage: React.FC = () => {
             <BookOpen className="h-3.5 w-3.5" /> Islamic Life • Daily Azkar
           </span>
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Daily Azkar &amp; Remembrance</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-atlas-muted">
-            {completedCount} of {azkarList.length} completed today ({pct}%)
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500 dark:text-atlas-muted">
+            <span>
+              {completedCount} of {azkarList.length} completed today ({pct}%)
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-600 dark:text-amber-400">
+              <Flame className="h-3.5 w-3.5" /> {azkarStreaks.overall}d Azkar Streak
+            </span>
+          </div>
         </div>
         <div className="flex gap-2">
           <Link to="/islamic/tasbih" className="atlas-btn-emerald">
@@ -223,7 +267,17 @@ export const AzkarPage: React.FC = () => {
                       {item.is_sunnah ? 'Established Sunnah' : 'Personal Daily Routine'}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      title="Consecutive day streak"
+                      className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                        (azkarStreaks.perItem[item.id] ?? 0) > 0
+                          ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                          : 'bg-slate-100 text-slate-400 dark:bg-atlas-secondary'
+                      }`}
+                    >
+                      <Flame className="h-3 w-3" /> {azkarStreaks.perItem[item.id] ?? 0}d
+                    </span>
                     {completed && <CheckCircle2 className="h-5 w-5 text-sky-500" />}
                     {item.is_custom && (
                       <button
