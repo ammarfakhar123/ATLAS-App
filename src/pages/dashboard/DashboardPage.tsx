@@ -676,6 +676,52 @@ export const DashboardPage: React.FC = () => {
         </button>
       </div>
 
+      {/* Beginner-Friendly Quick Actions Strip */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {isEnabled('tasks') && (
+          <Link
+            to="/tasks"
+            className="flex items-center gap-2.5 rounded-2xl border border-emerald-950/10 bg-white p-3.5 text-xs font-bold shadow-sm transition active:scale-95 hover:border-emerald-500/40 dark:border-slate-800 dark:bg-atlas-card"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
+              <CheckSquare className="h-4 w-4" />
+            </span>
+            <span>My Tasks</span>
+          </Link>
+        )}
+        {isEnabled('daily_expenses') && (
+          <Link
+            to="/daily-expenses"
+            className="flex items-center gap-2.5 rounded-2xl border border-emerald-950/10 bg-white p-3.5 text-xs font-bold shadow-sm transition active:scale-95 hover:border-emerald-500/40 dark:border-slate-800 dark:bg-atlas-card"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-500">
+              <Receipt className="h-4 w-4" />
+            </span>
+            <span>Daily Expense</span>
+          </Link>
+        )}
+        {isEnabled('savings') && (
+          <Link
+            to="/savings"
+            className="flex items-center gap-2.5 rounded-2xl border border-emerald-950/10 bg-white p-3.5 text-xs font-bold shadow-sm transition active:scale-95 hover:border-emerald-500/40 dark:border-slate-800 dark:bg-atlas-card"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
+              <Wallet className="h-4 w-4" />
+            </span>
+            <span>My Savings</span>
+          </Link>
+        )}
+        <Link
+          to="/assistant"
+          className="flex items-center gap-2.5 rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-[#046A38] to-[#0FA958] p-3.5 text-xs font-bold text-white shadow-sm transition active:scale-95"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white">
+            <Sparkles className="h-4 w-4" />
+          </span>
+          <span>Ask ATLAS AI</span>
+        </Link>
+      </div>
+
       {/* Widgets Grid (automatically hides disabled trackers) */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {widgets

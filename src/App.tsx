@@ -4,6 +4,8 @@ import { ThemeProvider } from '@/contexts/ThemeContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ModulesProvider } from '@/contexts/ModulesContext';
+import { AppLockProvider } from '@/contexts/AppLockContext';
+import { AppLockScreen } from '@/components/ui/AppLockScreen';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { AppShell } from '@/components/layout/AppShell';
 import { AuthPage } from '@/pages/auth/AuthPage';
@@ -58,8 +60,10 @@ export const App: React.FC = () => {
     <ThemeProvider>
       <ToastProvider>
         <ModulesProvider>
-          <AuthProvider>
-            <BrowserRouter>
+          <AppLockProvider>
+            <AuthProvider>
+              <AppLockScreen />
+              <BrowserRouter>
               <Suspense fallback={<LoadingSpinner fullScreen />}>
                 <Routes>
                   <Route path="/auth" element={<PublicAuthRoute mode="login" />} />
@@ -99,7 +103,8 @@ export const App: React.FC = () => {
                 </Routes>
               </Suspense>
             </BrowserRouter>
-          </AuthProvider>
+            </AuthProvider>
+          </AppLockProvider>
         </ModulesProvider>
       </ToastProvider>
     </ThemeProvider>

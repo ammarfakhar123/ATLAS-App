@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Lock, Bell, Download, Trash2, Sun, Moon, ShieldCheck, Sliders } from 'lucide-react';
+import { User, Lock, Bell, Download, Trash2, Sun, Moon, ShieldCheck, Sliders, KeyRound } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useModules, MODULE_METADATA } from '@/contexts/ModulesContext';
+import { useAppLock } from '@/contexts/AppLockContext';
 import { useToast } from '@/contexts/ToastContext';
 import { supabase } from '@/lib/supabase';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -13,8 +14,13 @@ export const SettingsPage: React.FC = () => {
   const { user, profile, preferences, refreshUserData, updatePassword, signOut } = useAuth();
   const { theme, setTheme } = useTheme();
   const { modules, toggleModule } = useModules();
+  const { lockEnabled, setAppLock, disableAppLock, lockNow } = useAppLock();
   const { success, error: showError } = useToast();
   const navigate = useNavigate();
+
+  const [appPinInput, setAppPinInput] = useState('');
+  const [appPinConfirm, setAppPinConfirm] = useState('');
+  const [disablePinInput, setDisablePinInput] = useState('');
 
   const [fullName, setFullName] = useState(profile?.full_name || '');
   const [dob, setDob] = useState(profile?.date_of_birth || '');
@@ -167,32 +173,120 @@ export const SettingsPage: React.FC = () => {
       {/* Account Info */}
       <div className="atlas-card flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="h-8 w-8 text-atlas-gold" />
+          <ShieldCheck className="h-8 w-8 text-emerald-600" />
           <div>
             <p className="text-sm font-bold">{profile?.full_name || user?.email}</p>
-            <p className="text-xs text-slate-500">
-              UUID: <code className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">{user?.id}</code>
-            </p>
+            <p className="text-xs text-slate-500">{user?.email}</p>
             <p className="mt-0.5 text-xs text-slate-500">
-              Provider: {user?.app_metadata?.provider || 'email'} • Joined{' '}
-              {profile?.created_at ? new Date(profile.created_at).toLocaleDateString() : '—'}
+              Member since {profile?.created_at ? new Date(profile.created_at).toLocaleDateString() : '—'}
             </p>
           </div>
         </div>
         <div className="flex gap-2">
           <button
             onClick={() => setTheme('dark')}
-            className={`rounded-xl px-3 py-2 text-xs font-semibold ${theme === 'dark' ? 'bg-atlas-gold text-slate-950' : 'atlas-btn-secondary'}`}
+            className={`rounded-xl px-3 py-2 text-xs font-semibold ${theme === 'dark' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'}`}
           >
             <Moon className="inline h-3.5 w-3.5 mr-1" /> Dark
           </button>
           <button
             onClick={() => setTheme('light')}
-            className={`rounded-xl px-3 py-2 text-xs font-semibold ${theme === 'light' ? 'bg-atlas-gold text-slate-950' : 'atlas-btn-secondary'}`}
+            className={`rounded-xl px-3 py-2 text-xs font-semibold ${theme === 'light' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'}`}
           >
             <Sun className="inline h-3.5 w-3.5 mr-1" /> Light
           </button>
         </div>
+      </div>
+
+      {/* App Lock (PIN / Password Protection) */}
+      <div className="atlas-card space-y-4 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-bold">
+              <KeyRound className="h-4 w-4 text-emerald-600" /> App Lock (PIN / Password)
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-atlas-muted">
+              Protect ATLAS with a private PIN or password whenever the app opens.
+            </p>
+          </div>
+          {lockEnabled && (
+            <button type="button" onClick={lockNow} className="atlas-btn-secondary py-1.5 text-xs">
+              <Lock className="h-3.5 w-3.5" /> Lock App Now
+            </button>
+          )}
+        </div>
+
+        {!lockEnabled ? (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (appPinInput.trim().length < 4) {
+                showError('App PIN / Password must be at least 4 characters.');
+                return;
+              }
+              if (appPinInput !== appPinConfirm) {
+                showError('PIN / Password does not match.');
+                return;
+              }
+              await setAppLock(appPinInput);
+              setAppPinInput('');
+              setAppPinConfirm('');
+              success('App Lock enabled! ATLAS is now password protected.');
+            }}
+            className="grid gap-3 sm:grid-cols-3"
+          >
+            <input
+              type="password"
+              required
+              minLength={4}
+              value={appPinInput}
+              onChange={(e) => setAppPinInput(e.target.value)}
+              placeholder="New PIN / Password (min 4)"
+              className="atlas-input"
+            />
+            <input
+              type="password"
+              required
+              minLength={4}
+              value={appPinConfirm}
+              onChange={(e) => setAppPinConfirm(e.target.value)}
+              placeholder="Confirm PIN / Password"
+              className="atlas-input"
+            />
+            <button type="submit" className="atlas-btn-primary">
+              Enable App Lock
+            </button>
+          </form>
+        ) : (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const ok = await disableAppLock(disablePinInput);
+              if (!ok) {
+                showError('Incorrect current PIN / Password.');
+              } else {
+                setDisablePinInput('');
+                success('App Lock turned off.');
+              }
+            }}
+            className="flex flex-wrap items-center gap-3"
+          >
+            <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+              App Lock Active ✓
+            </span>
+            <input
+              type="password"
+              required
+              value={disablePinInput}
+              onChange={(e) => setDisablePinInput(e.target.value)}
+              placeholder="Enter current PIN to turn off"
+              className="atlas-input max-w-xs flex-1"
+            />
+            <button type="submit" className="atlas-btn-secondary text-rose-600">
+              Turn Off Lock
+            </button>
+          </form>
+        )}
       </div>
 
       {/* Modules & Trackers Visibility */}
@@ -333,17 +427,17 @@ export const SettingsPage: React.FC = () => {
         </div>
       </form>
 
-      {/* Data Export & Danger Zone */}
+      {/* Data Backup & Account Deletion */}
       <div className="atlas-card flex flex-wrap items-center justify-between gap-4 border-rose-500/30 p-6">
         <div>
-          <h2 className="text-base font-bold">Data Export &amp; Account Deletion</h2>
+          <h2 className="text-base font-bold">Download Backup &amp; Delete Account</h2>
           <p className="mt-1 text-xs text-slate-500 dark:text-atlas-muted">
-            Download a JSON backup of your private records or permanently delete your ATLAS account.
+            Save a copy of your data on your device or permanently delete your account.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
           <button onClick={handleExportData} className="atlas-btn-secondary">
-            <Download className="h-4 w-4" /> Export JSON
+            <Download className="h-4 w-4" /> Download Backup
           </button>
           <button onClick={() => setDeleteOpen(true)} className="atlas-btn-danger">
             <Trash2 className="h-4 w-4" /> Delete Account
