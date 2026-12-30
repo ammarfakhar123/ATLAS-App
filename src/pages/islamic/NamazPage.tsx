@@ -328,12 +328,12 @@ export const NamazPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-500">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-500">
             <MoonStar className="h-3.5 w-3.5" /> Islamic Life • Namaz
           </span>
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Five Daily Prayers</h1>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500 dark:text-atlas-muted">
-            <MapPin className="h-4 w-4 text-emerald-500" />
+            <MapPin className="h-4 w-4 text-sky-500" />
             {city}, {country} • {calcMethod} ({asrMethod} Asr)
           </p>
         </div>
@@ -347,7 +347,7 @@ export const NamazPage: React.FC = () => {
         <button
           onClick={() => setNamazTab('timings')}
           className={`rounded-2xl px-4 py-2 text-xs font-semibold transition ${
-            namazTab === 'timings' ? 'bg-emerald-600 text-white shadow-sm' : 'atlas-btn-secondary'
+            namazTab === 'timings' ? 'bg-sky-600 text-white shadow-sm' : 'atlas-btn-secondary'
           }`}
         >
           Timings &amp; Tracker
@@ -355,7 +355,7 @@ export const NamazPage: React.FC = () => {
         <button
           onClick={() => setNamazTab('tarjuma')}
           className={`inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-semibold transition ${
-            namazTab === 'tarjuma' ? 'bg-emerald-600 text-white shadow-sm' : 'atlas-btn-secondary'
+            namazTab === 'tarjuma' ? 'bg-sky-600 text-white shadow-sm' : 'atlas-btn-secondary'
           }`}
         >
           <BookOpen className="h-3.5 w-3.5" /> Namaz with Urdu Tarjuma
@@ -364,12 +364,12 @@ export const NamazPage: React.FC = () => {
 
       {namazTab === 'tarjuma' ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-500/25 bg-sky-500/10 p-4">
             <div>
-              <h2 className="text-sm font-bold text-emerald-800 dark:text-emerald-300">
+              <h2 className="text-sm font-bold text-sky-800 dark:text-sky-300">
                 Namaz Step-by-Step with Urdu Tarjuma (Bayan-ul-Quran Study)
               </h2>
-              <p className="mt-0.5 text-xs text-emerald-700/80 dark:text-emerald-400/80">
+              <p className="mt-0.5 text-xs text-sky-700/80 dark:text-sky-400/80">
                 Understand every word you recite in Salah for deeper khushu.
               </p>
             </div>
@@ -377,7 +377,7 @@ export const NamazPage: React.FC = () => {
               href="https://www.tanzeem.org/bayan-ul-quran/"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-700"
             >
               Dr. Israr Ahmed Bayan-ul-Quran <ExternalLink className="h-3.5 w-3.5" />
             </a>
@@ -385,12 +385,12 @@ export const NamazPage: React.FC = () => {
 
           {NAMAZ_TARJUMA_STEPS.map((item) => (
             <div key={item.step} className="atlas-card p-5">
-              <h3 className="text-sm font-bold text-emerald-700 dark:text-emerald-400">{item.step}</h3>
+              <h3 className="text-sm font-bold text-sky-700 dark:text-sky-400">{item.step}</h3>
               <p dir="rtl" className="font-arabic mt-3 text-right text-2xl leading-[2.3] text-slate-900 dark:text-white">
                 {item.arabic}
               </p>
               <p className="mt-2 text-xs italic text-slate-500">{item.translit}</p>
-              <p dir="rtl" className="font-urdu mt-3 border-t border-emerald-950/10 pt-3 text-right text-base text-slate-800 dark:border-slate-800 dark:text-slate-200">
+              <p dir="rtl" className="font-urdu mt-3 border-t border-sky-950/10 pt-3 text-right text-base text-slate-800 dark:border-slate-800 dark:text-slate-200">
                 {item.urdu}
               </p>
               <p className="mt-1.5 text-xs text-slate-500 dark:text-atlas-muted">{item.english}</p>
@@ -401,13 +401,13 @@ export const NamazPage: React.FC = () => {
         <>
 
       {/* Next Namaz Hero Banner */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-[#034C29] via-[#0B8F4B] to-[#34B84A] p-6 text-white shadow-glow-emerald">
+      <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-r from-[#034C29] via-[#0B8F4B] to-[#34B84A] p-6 text-white shadow-glow-emerald">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-400">Next Obligatory Prayer</p>
+            <p className="text-xs font-semibold uppercase tracking-widest text-sky-400">Next Obligatory Prayer</p>
             <h2 className="mt-1 text-3xl font-extrabold">
               {formatPrayerName(schedule.nextPrayer)}{' '}
-              <span className="text-lg font-medium text-emerald-300">at {formatTimeShort(schedule.nextPrayerTime)}</span>
+              <span className="text-lg font-medium text-sky-300">at {formatTimeShort(schedule.nextPrayerTime)}</span>
             </h2>
             {schedule.currentPrayer && (
               <p className="mt-1 text-xs text-slate-300">
@@ -416,8 +416,8 @@ export const NamazPage: React.FC = () => {
               </p>
             )}
           </div>
-          <div className="rounded-2xl border border-emerald-500/30 bg-black/30 px-5 py-3 text-center">
-            <p className="text-[11px] uppercase tracking-widest text-emerald-400">Countdown</p>
+          <div className="rounded-2xl border border-sky-500/30 bg-black/30 px-5 py-3 text-center">
+            <p className="text-[11px] uppercase tracking-widest text-sky-400">Countdown</p>
             <p className="mt-1 text-2xl font-bold tabular-nums">{formatCountdown(schedule.nextPrayerTime, now)}</p>
           </div>
         </div>
@@ -435,11 +435,11 @@ export const NamazPage: React.FC = () => {
               key={key}
               className={`atlas-card flex flex-col justify-between p-5 ${
                 completed
-                  ? 'border-emerald-500/50 bg-emerald-500/10'
+                  ? 'border-sky-500/50 bg-sky-500/10'
                   : isNext
                     ? 'border-atlas-gold/50'
                     : isCurrent
-                      ? 'border-emerald-500/30'
+                      ? 'border-sky-500/30'
                       : ''
               }`}
             >
@@ -451,7 +451,7 @@ export const NamazPage: React.FC = () => {
                   </span>
                 )}
                 {isCurrent && !isNext && (
-                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-400">
+                  <span className="rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-400">
                     Current
                   </span>
                 )}
@@ -463,8 +463,8 @@ export const NamazPage: React.FC = () => {
                 onClick={() => togglePrayer(key)}
                 className={`flex w-full items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition ${
                   completed
-                    ? 'bg-emerald-500 text-white hover:bg-emerald-600'
-                    : 'border border-slate-300 hover:border-emerald-500 dark:border-slate-700'
+                    ? 'bg-sky-500 text-white hover:bg-sky-600'
+                    : 'border border-slate-300 hover:border-sky-500 dark:border-slate-700'
                 }`}
               >
                 {completed ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4" />}
@@ -479,11 +479,11 @@ export const NamazPage: React.FC = () => {
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="atlas-card p-5 space-y-4">
           <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <BarChart3 className="h-4 w-4 text-emerald-500" /> Prayer Consistency
+            <BarChart3 className="h-4 w-4 text-sky-500" /> Prayer Consistency
           </h3>
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-slate-100 p-3 dark:bg-atlas-secondary">
-              <p className="text-xl font-bold text-emerald-500">{todayCompleted}/5</p>
+              <p className="text-xl font-bold text-sky-500">{todayCompleted}/5</p>
               <p className="text-[11px] text-slate-500">Today</p>
             </div>
             <div className="rounded-xl bg-slate-100 p-3 dark:bg-atlas-secondary">
@@ -518,7 +518,7 @@ export const NamazPage: React.FC = () => {
                     color: '#F8FAFC',
                   }}
                 />
-                <Bar dataKey="prayers" fill="#10B981" radius={[8, 8, 0, 0]} />
+                <Bar dataKey="prayers" fill="#2596FF" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -619,7 +619,7 @@ export const NamazPage: React.FC = () => {
               type="checkbox"
               checked={remindersEnabled}
               onChange={(e) => setRemindersEnabled(e.target.checked)}
-              className="h-4 w-4 accent-emerald-500"
+              className="h-4 w-4 accent-sky-500"
             />
             Enable prayer reminders
           </label>

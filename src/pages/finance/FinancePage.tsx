@@ -36,7 +36,7 @@ import { Modal } from '@/components/ui/Modal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 
-const PIE_COLORS = ['#0FA958', '#84E148', '#046A38', '#F43F5E', '#38BDF8', '#F59E0B'];
+const PIE_COLORS = ['#2596FF', '#7DD3FC', '#0284C7', '#F43F5E', '#38BDF8', '#F59E0B'];
 
 function toISO(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -533,7 +533,7 @@ export const FinancePage: React.FC = () => {
           ) : (
             <>
               <button onClick={() => setRecModal(true)} className="atlas-btn-secondary">
-                <Users className="h-4 w-4 text-emerald-600" /> + Lene / Dene Hain
+                <Users className="h-4 w-4 text-sky-600" /> + Lene / Dene Hain
               </button>
               <button onClick={() => setBudgetModal(true)} className="atlas-btn-secondary">
                 Budget
@@ -551,7 +551,7 @@ export const FinancePage: React.FC = () => {
         <button
           onClick={() => setActiveTab('cashflow')}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            activeTab === 'cashflow' ? 'bg-emerald-600 text-white shadow-sm' : 'atlas-btn-secondary'
+            activeTab === 'cashflow' ? 'bg-sky-600 text-white shadow-sm' : 'atlas-btn-secondary'
           }`}
         >
           <Wallet className="h-4 w-4" /> Monthly Finance (In / Out)
@@ -559,7 +559,7 @@ export const FinancePage: React.FC = () => {
         <button
           onClick={() => setActiveTab('savings')}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            activeTab === 'savings' ? 'bg-emerald-600 text-white shadow-sm' : 'atlas-btn-secondary'
+            activeTab === 'savings' ? 'bg-sky-600 text-white shadow-sm' : 'atlas-btn-secondary'
           }`}
         >
           <PiggyBank className="h-4 w-4" /> My Savings ({formatCurrency(totalManualSavings, currency)})
@@ -574,7 +574,7 @@ export const FinancePage: React.FC = () => {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => shiftMonth(-1)}
-                className="rounded-xl border border-emerald-950/15 p-2 hover:bg-emerald-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                className="rounded-xl border border-sky-950/15 p-2 hover:bg-sky-50 dark:border-slate-700 dark:hover:bg-slate-800"
                 aria-label="Previous month"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -587,7 +587,7 @@ export const FinancePage: React.FC = () => {
               </div>
               <button
                 onClick={() => shiftMonth(1)}
-                className="rounded-xl border border-emerald-950/15 p-2 hover:bg-emerald-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                className="rounded-xl border border-sky-950/15 p-2 hover:bg-sky-50 dark:border-slate-700 dark:hover:bg-slate-800"
                 aria-label="Next month"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -595,7 +595,7 @@ export const FinancePage: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 text-xs">
-              <Calendar className="h-4 w-4 text-emerald-600" />
+              <Calendar className="h-4 w-4 text-sky-600" />
               <span className="font-medium text-slate-600 dark:text-slate-300">Cycle Start Day:</span>
               <select
                 value={cycleStartDay}
@@ -614,10 +614,10 @@ export const FinancePage: React.FC = () => {
           {/* Pure Cashflow KPI Cards (NO Savings mixed here!) */}
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="atlas-card p-5">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-600">
                 <ArrowDownLeft className="h-4 w-4" /> Money In (Paise Aaye)
               </p>
-              <p className="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+              <p className="mt-2 text-2xl font-bold text-sky-600 dark:text-sky-400">
                 {formatCurrency(cycleMoneyIn, currency)}
               </p>
             </div>
@@ -634,9 +634,9 @@ export const FinancePage: React.FC = () => {
             </div>
             <div className="atlas-card p-5">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                <TrendingUp className="h-4 w-4 text-emerald-600" /> Remaining Cashflow Balance
+                <TrendingUp className="h-4 w-4 text-sky-600" /> Remaining Cashflow Balance
               </p>
-              <p className={`mt-2 text-2xl font-bold ${cycleBalance >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-500'}`}>
+              <p className={`mt-2 text-2xl font-bold ${cycleBalance >= 0 ? 'text-sky-700 dark:text-sky-300' : 'text-rose-500'}`}>
                 {formatCurrency(cycleBalance, currency)}
               </p>
             </div>
@@ -647,9 +647,9 @@ export const FinancePage: React.FC = () => {
             <div className="atlas-card p-5">
               <div className="mb-3 flex items-center justify-between">
                 <h3 className="flex items-center gap-2 text-sm font-bold">
-                  <Users className="h-4 w-4 text-emerald-600" /> This Cycle Dues ({formatCurrency(totalCurrentCycleDues, currency)})
+                  <Users className="h-4 w-4 text-sky-600" /> This Cycle Dues ({formatCurrency(totalCurrentCycleDues, currency)})
                 </h3>
-                <button onClick={() => setRecModal(true)} className="text-xs font-semibold text-emerald-600 hover:underline">
+                <button onClick={() => setRecModal(true)} className="text-xs font-semibold text-sky-600 hover:underline">
                   + Add
                 </button>
               </div>
@@ -662,14 +662,14 @@ export const FinancePage: React.FC = () => {
                   {currentCycleDues.map((r) => (
                     <div
                       key={r.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-emerald-950/10 bg-emerald-50/40 p-3 dark:border-slate-800 dark:bg-atlas-secondary"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-sky-950/10 bg-sky-50/40 p-3 dark:border-slate-800 dark:bg-atlas-secondary"
                     >
                       <div>
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-bold">{r.person_name}</p>
                           <span
                             className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
-                              r.direction === 'pay' ? 'bg-rose-500/15 text-rose-600' : 'bg-emerald-500/15 text-emerald-700'
+                              r.direction === 'pay' ? 'bg-rose-500/15 text-rose-600' : 'bg-sky-500/15 text-sky-700'
                             }`}
                           >
                             {r.direction === 'pay' ? 'Dene Hain' : 'Lene Hain'}
@@ -680,12 +680,12 @@ export const FinancePage: React.FC = () => {
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className={`text-sm font-bold ${r.direction === 'pay' ? 'text-rose-500' : 'text-emerald-600'}`}>
+                        <span className={`text-sm font-bold ${r.direction === 'pay' ? 'text-rose-500' : 'text-sky-600'}`}>
                           {formatCurrency(Number(r.amount), currency)}
                         </span>
                         <button
                           onClick={() => markReceivableReceived(r)}
-                          className="rounded-lg bg-emerald-500/15 p-1.5 text-emerald-600 hover:bg-emerald-500 hover:text-white"
+                          className="rounded-lg bg-sky-500/15 p-1.5 text-sky-600 hover:bg-sky-500 hover:text-white"
                           title="Mark Settled"
                         >
                           <CheckCircle2 className="h-4 w-4" />
@@ -735,7 +735,7 @@ export const FinancePage: React.FC = () => {
                           </span>
                           <button
                             onClick={() => markReceivableReceived(r)}
-                            className="rounded-lg bg-emerald-500/15 p-1.5 text-emerald-600 hover:bg-emerald-500 hover:text-white"
+                            className="rounded-lg bg-sky-500/15 p-1.5 text-sky-600 hover:bg-sky-500 hover:text-white"
                           >
                             <CheckCircle2 className="h-4 w-4" />
                           </button>
@@ -762,7 +762,7 @@ export const FinancePage: React.FC = () => {
                       <XAxis dataKey="month" stroke="#94A3B8" fontSize={12} />
                       <YAxis stroke="#94A3B8" fontSize={12} />
                       <Tooltip contentStyle={{ backgroundColor: '#11281E', borderColor: '#1B3B2D', borderRadius: '12px', color: '#fff' }} />
-                      <Bar dataKey="income" fill="#0FA958" radius={[6, 6, 0, 0]} name="Money In" />
+                      <Bar dataKey="income" fill="#2596FF" radius={[6, 6, 0, 0]} name="Money In" />
                       <Bar dataKey="expense" fill="#F43F5E" radius={[6, 6, 0, 0]} name="Money Out" />
                     </BarChart>
                   </ResponsiveContainer>
@@ -802,8 +802,8 @@ export const FinancePage: React.FC = () => {
                     onClick={() => setTxFilter(f)}
                     className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
                       txFilter === f
-                        ? 'bg-emerald-600 text-white'
-                        : 'border border-emerald-950/15 text-slate-600 dark:border-slate-700 dark:text-slate-300'
+                        ? 'bg-sky-600 text-white'
+                        : 'border border-sky-950/15 text-slate-600 dark:border-slate-700 dark:text-slate-300'
                     }`}
                   >
                     {f === 'all' ? 'All' : f === 'income' ? 'Money In' : 'Money Out'}
@@ -836,7 +836,7 @@ export const FinancePage: React.FC = () => {
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                             t.type === 'income'
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                              ? 'bg-sky-500/15 text-sky-700 dark:text-sky-400'
                               : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                           }`}
                         >
@@ -845,7 +845,7 @@ export const FinancePage: React.FC = () => {
                       </td>
                       <td className="py-3 font-medium">{t.category}</td>
                       <td className="py-3 text-xs text-slate-500">{t.description || '—'}</td>
-                      <td className={`py-3 text-right font-bold ${t.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                      <td className={`py-3 text-right font-bold ${t.type === 'income' ? 'text-sky-600 dark:text-sky-400' : 'text-rose-500'}`}>
                         {t.type === 'income' ? '+' : '-'}
                         {formatCurrency(Number(t.amount), currency)}
                       </td>
@@ -866,7 +866,7 @@ export const FinancePage: React.FC = () => {
       {/* ===================== TAB 2: SEPARATE SAVINGS VAULT ===================== */}
       {activeTab === 'savings' && (
         <div className="space-y-6">
-          <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-[#046A38] via-[#0B8F4B] to-[#34B84A] p-6 text-white shadow-glow">
+          <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-br from-[#0284C7] via-[#0B8F4B] to-[#34B84A] p-6 text-white shadow-glow">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#D9F99D]">
@@ -875,7 +875,7 @@ export const FinancePage: React.FC = () => {
                 <h2 className="mt-1 text-3xl font-extrabold">
                   {formatCurrency(totalExpectedSavingsTillTarget, currency)}
                 </h2>
-                <p className="mt-1 text-xs text-emerald-50/90">
+                <p className="mt-1 text-xs text-sky-50/90">
                   Your Manual Savings Vault ({formatCurrency(totalManualSavings, currency)}) + Pending Dues till{' '}
                   <strong>{savingsTargetMonth}</strong> ({formatCurrency(expectedDuesTillTarget, currency)})
                 </p>
@@ -888,7 +888,7 @@ export const FinancePage: React.FC = () => {
                   type="month"
                   value={savingsTargetMonth}
                   onChange={(e) => setSavingsTargetMonth(e.target.value)}
-                  className="mt-1 rounded-lg border border-white/25 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#0B1F16] focus:outline-none"
+                  className="mt-1 rounded-lg border border-white/25 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#0B192C] focus:outline-none"
                 />
               </div>
             </div>
@@ -903,7 +903,7 @@ export const FinancePage: React.FC = () => {
               onAction={() => setSavingsModal(true)}
             />
           ) : (
-            <div className="atlas-card divide-y divide-emerald-950/10 p-5 dark:divide-slate-800">
+            <div className="atlas-card divide-y divide-sky-950/10 p-5 dark:divide-slate-800">
               <h3 className="pb-3 text-sm font-bold">
                 My Savings Entries (Total: {formatCurrency(totalManualSavings, currency)})
               </h3>
@@ -914,7 +914,7 @@ export const FinancePage: React.FC = () => {
                     <p className="text-xs text-slate-500">{s.saved_date}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                    <span className="text-sm font-bold text-sky-600 dark:text-sky-400">
                       +{formatCurrency(Number(s.amount), currency)}
                     </span>
                     <button onClick={() => setDeleteSavTarget(s)} className="text-slate-400 hover:text-rose-500">
@@ -935,7 +935,7 @@ export const FinancePage: React.FC = () => {
             <button
               type="button"
               onClick={() => setType('income')}
-              className={`rounded-xl py-2.5 text-sm font-semibold ${type === 'income' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'}`}
+              className={`rounded-xl py-2.5 text-sm font-semibold ${type === 'income' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'}`}
             >
               Money In (Aaye)
             </button>
@@ -1003,7 +1003,7 @@ export const FinancePage: React.FC = () => {
               type="button"
               onClick={() => setRecDirection('receive')}
               className={`rounded-xl py-2.5 text-xs font-semibold ${
-                recDirection === 'receive' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'
+                recDirection === 'receive' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
               }`}
             >
               Lene Hain (Receive)
@@ -1070,7 +1070,7 @@ export const FinancePage: React.FC = () => {
               type="checkbox"
               checked={alsoRecordOut}
               onChange={(e) => setAlsoRecordOut(e.target.checked)}
-              className="h-4 w-4 accent-emerald-600"
+              className="h-4 w-4 accent-sky-600"
             />
             Also show as &quot;Money Out → Transferred to Savings&quot; in Monthly Finance
           </label>

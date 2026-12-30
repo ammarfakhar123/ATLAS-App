@@ -113,7 +113,7 @@ export const DailyExpensesPage: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Calendar className="h-4 w-4 text-emerald-600" />
+          <Calendar className="h-4 w-4 text-sky-600" />
           <input
             type="date"
             value={selectedDate}
@@ -127,14 +127,14 @@ export const DailyExpensesPage: React.FC = () => {
       <div className="atlas-card p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600">
+            <p className="text-xs font-semibold uppercase tracking-wider text-sky-600">
               Total Spent on {selectedDate}
             </p>
             <p className="mt-0.5 text-3xl font-extrabold text-rose-500">
               {formatCurrency(selectedDayTotal, currency)}
             </p>
           </div>
-          <span className="rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+          <span className="rounded-full bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-400">
             {selectedDayItems.length} item{selectedDayItems.length === 1 ? '' : 's'}
           </span>
         </div>
@@ -172,7 +172,7 @@ export const DailyExpensesPage: React.FC = () => {
               description="Add your daily expenses above — chai, transport, snacks, stationery, etc."
             />
           ) : (
-            <div className="atlas-card divide-y divide-emerald-950/10 p-4 dark:divide-slate-800">
+            <div className="atlas-card divide-y divide-sky-950/10 p-4 dark:divide-slate-800">
               {selectedDayItems.map((item) => (
                 <div key={item.id} className="flex items-center justify-between py-3">
                   <div>
@@ -212,8 +212,8 @@ export const DailyExpensesPage: React.FC = () => {
                   onClick={() => setSelectedDate(day.date)}
                   className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs transition ${
                     selectedDate === day.date
-                      ? 'bg-emerald-500/15 font-bold text-emerald-700 dark:text-emerald-400'
-                      : 'bg-slate-50 hover:bg-emerald-50/50 dark:bg-atlas-secondary'
+                      ? 'bg-sky-500/15 font-bold text-sky-700 dark:text-sky-400'
+                      : 'bg-slate-50 hover:bg-sky-50/50 dark:bg-atlas-secondary'
                   }`}
                 >
                   <div>

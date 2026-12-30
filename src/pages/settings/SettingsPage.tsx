@@ -173,7 +173,7 @@ export const SettingsPage: React.FC = () => {
       {/* Account Info */}
       <div className="atlas-card flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="flex items-center gap-3">
-          <ShieldCheck className="h-8 w-8 text-emerald-600" />
+          <ShieldCheck className="h-8 w-8 text-sky-600" />
           <div>
             <p className="text-sm font-bold">{profile?.full_name || user?.email}</p>
             <p className="text-xs text-slate-500">{user?.email}</p>
@@ -185,13 +185,13 @@ export const SettingsPage: React.FC = () => {
         <div className="flex gap-2">
           <button
             onClick={() => setTheme('dark')}
-            className={`rounded-xl px-3 py-2 text-xs font-semibold ${theme === 'dark' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'}`}
+            className={`rounded-xl px-3 py-2 text-xs font-semibold ${theme === 'dark' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'}`}
           >
             <Moon className="inline h-3.5 w-3.5 mr-1" /> Dark
           </button>
           <button
             onClick={() => setTheme('light')}
-            className={`rounded-xl px-3 py-2 text-xs font-semibold ${theme === 'light' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'}`}
+            className={`rounded-xl px-3 py-2 text-xs font-semibold ${theme === 'light' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'}`}
           >
             <Sun className="inline h-3.5 w-3.5 mr-1" /> Light
           </button>
@@ -203,7 +203,7 @@ export const SettingsPage: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold">
-              <KeyRound className="h-4 w-4 text-emerald-600" /> App Lock (PIN / Password)
+              <KeyRound className="h-4 w-4 text-sky-600" /> App Lock (PIN / Password)
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-atlas-muted">
               Protect ATLAS with a private PIN or password whenever the app opens.
@@ -271,7 +271,7 @@ export const SettingsPage: React.FC = () => {
             }}
             className="flex flex-wrap items-center gap-3"
           >
-            <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+            <span className="rounded-full bg-sky-500/15 px-3 py-1 text-xs font-bold text-sky-700 dark:text-sky-400">
               App Lock Active ✓
             </span>
             <input
@@ -312,7 +312,7 @@ export const SettingsPage: React.FC = () => {
                 }}
                 className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 text-left transition ${
                   active
-                    ? 'border-emerald-500/40 bg-emerald-500/5'
+                    ? 'border-sky-500/40 bg-sky-500/5'
                     : 'border-slate-200 opacity-65 dark:border-slate-800'
                 }`}
               >
@@ -322,7 +322,7 @@ export const SettingsPage: React.FC = () => {
                 </div>
                 <span
                   className={`mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition ${
-                    active ? 'bg-emerald-500 justify-end' : 'bg-slate-300 dark:bg-slate-700 justify-start'
+                    active ? 'bg-sky-500 justify-end' : 'bg-slate-300 dark:bg-slate-700 justify-start'
                   }`}
                 >
                   <span className="h-4 w-4 rounded-full bg-white shadow" />

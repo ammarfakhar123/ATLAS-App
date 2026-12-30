@@ -23,11 +23,11 @@ export const AppLockScreen: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#F6FBF8] px-6 dark:bg-atlas-bg">
+    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#F4F9FF] px-6 dark:bg-atlas-bg">
       <div className="w-full max-w-sm space-y-6 text-center">
         <div className="flex flex-col items-center">
           <AtlasLogo size="xl" />
-          <h1 className="mt-4 text-2xl font-extrabold text-[#0B1F16] dark:text-white">ATLAS Locked</h1>
+          <h1 className="mt-4 text-2xl font-extrabold text-[#0B192C] dark:text-white">ATLAS Locked</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-atlas-muted">
             Enter your App Lock password or PIN to continue.
           </p>
@@ -35,7 +35,7 @@ export const AppLockScreen: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="atlas-card space-y-4 p-6">
           <div className="relative">
-            <Lock className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-emerald-600" />
+            <Lock className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-sky-600" />
             <input
               type="password"
               autoFocus

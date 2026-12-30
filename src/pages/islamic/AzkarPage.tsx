@@ -159,7 +159,7 @@ export const AzkarPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-500">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-500">
             <BookOpen className="h-3.5 w-3.5" /> Islamic Life • Daily Azkar
           </span>
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Daily Azkar &amp; Remembrance</h1>
@@ -185,7 +185,7 @@ export const AzkarPage: React.FC = () => {
             onClick={() => setFilter(cat)}
             className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
               filter === cat
-                ? 'bg-emerald-500 text-white'
+                ? 'bg-sky-500 text-white'
                 : 'border border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-atlas-card dark:text-slate-300'
             }`}
           >
@@ -206,7 +206,7 @@ export const AzkarPage: React.FC = () => {
             <div
               key={item.id}
               className={`atlas-card flex flex-col justify-between p-6 ${
-                completed ? 'border-emerald-500/50 bg-emerald-500/5' : ''
+                completed ? 'border-sky-500/50 bg-sky-500/5' : ''
               }`}
             >
               <div>
@@ -216,7 +216,7 @@ export const AzkarPage: React.FC = () => {
                     <span
                       className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                         item.is_sunnah
-                          ? 'bg-emerald-500/15 text-emerald-500'
+                          ? 'bg-sky-500/15 text-sky-500'
                           : 'bg-atlas-gold/15 text-atlas-gold'
                       }`}
                     >
@@ -224,7 +224,7 @@ export const AzkarPage: React.FC = () => {
                     </span>
                   </div>
                   <div className="flex items-center gap-1">
-                    {completed && <CheckCircle2 className="h-5 w-5 text-emerald-500" />}
+                    {completed && <CheckCircle2 className="h-5 w-5 text-sky-500" />}
                     {item.is_custom && (
                       <button
                         onClick={() => setDeleteTarget(item)}
@@ -254,7 +254,7 @@ export const AzkarPage: React.FC = () => {
                 )}
                 {item.reference_note && (
                   <p className="mt-3 flex items-start gap-1.5 text-[11px] text-slate-500 dark:text-atlas-muted">
-                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-500" />
                     <span>{item.reference_note}</span>
                   </p>
                 )}
@@ -269,7 +269,7 @@ export const AzkarPage: React.FC = () => {
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                   <div
-                    className="h-full rounded-full bg-emerald-500 transition-all"
+                    className="h-full rounded-full bg-sky-500 transition-all"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>

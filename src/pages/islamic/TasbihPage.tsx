@@ -202,7 +202,7 @@ export const TasbihPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-500">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-500">
             <Repeat className="h-3.5 w-3.5" /> Islamic Life • Digital Tasbih
           </span>
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Tasbih Counter</h1>
@@ -223,7 +223,7 @@ export const TasbihPage: React.FC = () => {
             className="atlas-btn-secondary"
             title="Toggle click sound"
           >
-            {soundEnabled ? <Volume2 className="h-4 w-4 text-emerald-500" /> : <VolumeX className="h-4 w-4" />}
+            {soundEnabled ? <Volume2 className="h-4 w-4 text-sky-500" /> : <VolumeX className="h-4 w-4" />}
             Sound {soundEnabled ? 'On' : 'Off'}
           </button>
         </div>
@@ -239,11 +239,11 @@ export const TasbihPage: React.FC = () => {
               onClick={() => setSelectedId(a.id)}
               className={`flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
                 selected?.id === a.id
-                  ? 'border-emerald-500 bg-emerald-500/15 text-emerald-500'
+                  ? 'border-sky-500 bg-sky-500/15 text-sky-500'
                   : 'border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-atlas-card dark:text-slate-300'
               }`}
             >
-              {done && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />}
+              {done && <CheckCircle2 className="h-3.5 w-3.5 text-sky-500" />}
               <span>{a.title}</span>
               <span className="opacity-70">
                 ({progressMap[a.id]?.current_count ?? 0}/{a.target_count})
@@ -278,7 +278,7 @@ export const TasbihPage: React.FC = () => {
                 cx="128"
                 cy="128"
                 r={radius}
-                stroke="#10B981"
+                stroke="#2596FF"
                 strokeWidth="12"
                 strokeLinecap="round"
                 fill="none"
@@ -289,7 +289,7 @@ export const TasbihPage: React.FC = () => {
             </svg>
             <button
               onClick={handleIncrement}
-              className="absolute flex h-48 w-48 flex-col items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-glow-emerald transition active:scale-95"
+              className="absolute flex h-48 w-48 flex-col items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-sky-700 text-white shadow-glow-emerald transition active:scale-95"
               aria-label="Increment tasbih counter"
             >
               <span className="text-5xl font-extrabold tabular-nums">{count}</span>

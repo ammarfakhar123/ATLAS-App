@@ -263,7 +263,7 @@ export const NightSurahPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-600 dark:text-sky-400">
             <BookOpen className="h-3.5 w-3.5" /> {currentOption.timingBadge}
           </span>
           <h1 className="mt-2 text-2xl font-bold sm:text-3xl">{currentOption.label}</h1>
@@ -286,12 +286,12 @@ export const NightSurahPage: React.FC = () => {
             onClick={() => setActiveTab(opt.id)}
             className={`shrink-0 rounded-2xl border px-3.5 py-2 text-left transition ${
               activeTab === opt.id
-                ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
-                : 'border-emerald-950/10 bg-white text-slate-700 hover:bg-emerald-50 dark:border-slate-800 dark:bg-atlas-card dark:text-slate-200'
+                ? 'border-sky-600 bg-sky-600 text-white shadow-sm'
+                : 'border-sky-950/10 bg-white text-slate-700 hover:bg-sky-50 dark:border-slate-800 dark:bg-atlas-card dark:text-slate-200'
             }`}
           >
             <p className="text-xs font-bold">{opt.label}</p>
-            <p className={`text-[10px] ${activeTab === opt.id ? 'text-emerald-100' : 'text-emerald-600 dark:text-emerald-400'}`}>
+            <p className={`text-[10px] ${activeTab === opt.id ? 'text-sky-100' : 'text-sky-600 dark:text-sky-400'}`}>
               {opt.timingBadge}
             </p>
           </button>
@@ -300,12 +300,12 @@ export const NightSurahPage: React.FC = () => {
 
       {/* Play All Control */}
       {!loadingQuran && ayahs.length > 0 && (
-        <div className="flex items-center justify-between rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3">
+        <div className="flex items-center justify-between rounded-2xl border border-sky-500/25 bg-sky-500/10 px-4 py-3">
           <div>
-            <p dir="rtl" className="font-arabic text-xl font-bold text-emerald-800 dark:text-emerald-300">
+            <p dir="rtl" className="font-arabic text-xl font-bold text-sky-800 dark:text-sky-300">
               {currentOption.arabicName}
             </p>
-            <p className="text-xs text-emerald-700/80 dark:text-emerald-400/80">
+            <p className="text-xs text-sky-700/80 dark:text-sky-400/80">
               {ayahs.length} Ayah{ayahs.length === 1 ? '' : 's'} • Mishary Alafasy Audio
             </p>
           </div>
@@ -322,7 +322,7 @@ export const NightSurahPage: React.FC = () => {
       {/* Verified Ayat Display */}
       {loadingQuran ? (
         <div className="atlas-card flex flex-col items-center justify-center py-14">
-          <Loader2 className="h-7 w-7 animate-spin text-emerald-500" />
+          <Loader2 className="h-7 w-7 animate-spin text-sky-500" />
           <p className="mt-3 text-sm text-slate-500">Loading verified Quranic text &amp; Urdu tarjuma...</p>
         </div>
       ) : quranError ? (
@@ -340,19 +340,19 @@ export const NightSurahPage: React.FC = () => {
               <div
                 key={ayah.numberInSurah}
                 className={`atlas-card p-5 transition-all ${
-                  isPlaying ? 'border-emerald-500 ring-2 ring-emerald-500/30 shadow-glow-emerald' : ''
+                  isPlaying ? 'border-sky-500 ring-2 ring-sky-500/30 shadow-glow-emerald' : ''
                 }`}
               >
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span className="rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-400">
                     Ayah {ayah.numberInSurah}
                   </span>
                   <button
                     onClick={() => togglePlay(idx)}
                     className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                       isPlaying
-                        ? 'bg-emerald-600 text-white'
-                        : 'border border-emerald-500/35 text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400'
+                        ? 'bg-sky-600 text-white'
+                        : 'border border-sky-500/35 text-sky-700 hover:bg-sky-500/10 dark:text-sky-400'
                     }`}
                   >
                     {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -365,9 +365,9 @@ export const NightSurahPage: React.FC = () => {
                   {ayah.arabic}
                 </p>
 
-                <div className="mt-4 space-y-2.5 border-t border-emerald-950/10 pt-3.5 dark:border-slate-800">
+                <div className="mt-4 space-y-2.5 border-t border-sky-950/10 pt-3.5 dark:border-slate-800">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Urdu Tarjuma</p>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-sky-600">Urdu Tarjuma</p>
                     <p dir="rtl" className="font-urdu mt-1 text-right text-base text-slate-800 dark:text-slate-200">
                       {ayah.urdu}
                     </p>
@@ -387,7 +387,7 @@ export const NightSurahPage: React.FC = () => {
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="atlas-card p-5">
           <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
-            <MoonStar className="h-4 w-4 text-emerald-600" /> Daily &amp; Nightly Quran Checklist
+            <MoonStar className="h-4 w-4 text-sky-600" /> Daily &amp; Nightly Quran Checklist
           </h3>
           <div className="space-y-2">
             {[
@@ -401,10 +401,10 @@ export const NightSurahPage: React.FC = () => {
                 <button
                   key={item.key}
                   onClick={() => updateChecklist(item.key)}
-                  className="flex w-full items-center gap-3 rounded-2xl border border-emerald-950/10 px-3.5 py-3 text-left text-xs font-medium transition hover:border-emerald-500/40 dark:border-slate-800"
+                  className="flex w-full items-center gap-3 rounded-2xl border border-sky-950/10 px-3.5 py-3 text-left text-xs font-medium transition hover:border-sky-500/40 dark:border-slate-800"
                 >
                   {checked ? (
-                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />
+                    <CheckCircle2 className="h-5 w-5 shrink-0 text-sky-500" />
                   ) : (
                     <Circle className="h-5 w-5 shrink-0 text-slate-400" />
                   )}
@@ -432,7 +432,7 @@ export const NightSurahPage: React.FC = () => {
                   <span
                     className={`rounded-full px-2.5 py-0.5 font-semibold ${
                       row.baqarah_completed
-                        ? 'bg-emerald-500/15 text-emerald-600'
+                        ? 'bg-sky-500/15 text-sky-600'
                         : 'bg-slate-200 text-slate-500 dark:bg-slate-800'
                     }`}
                   >

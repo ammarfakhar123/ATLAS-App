@@ -244,8 +244,8 @@ export const NotesPage: React.FC = () => {
               onClick={() => setActiveCategoryFilter(cat)}
               className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
                 activeCategoryFilter === cat
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'border border-emerald-950/15 bg-white text-slate-600 hover:bg-emerald-50 dark:border-slate-800 dark:bg-atlas-card dark:text-slate-300'
+                  ? 'bg-sky-600 text-white shadow-sm'
+                  : 'border border-sky-950/15 bg-white text-slate-600 hover:bg-sky-50 dark:border-slate-800 dark:bg-atlas-card dark:text-slate-300'
               }`}
             >
               {cat}
@@ -265,19 +265,19 @@ export const NotesPage: React.FC = () => {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filtered.map((n) => (
-            <div key={n.id} className={`atlas-card flex flex-col justify-between p-5 ${n.is_pinned ? 'border-emerald-500/50' : ''}`}>
+            <div key={n.id} className={`atlas-card flex flex-col justify-between p-5 ${n.is_pinned ? 'border-sky-500/50' : ''}`}>
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="text-base font-bold">{n.title}</h3>
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => togglePin(n)}
-                      className={`rounded-lg p-1 ${n.is_pinned ? 'text-emerald-600' : 'text-slate-400 hover:text-emerald-600'}`}
+                      className={`rounded-lg p-1 ${n.is_pinned ? 'text-sky-600' : 'text-slate-400 hover:text-sky-600'}`}
                       title="Pin note"
                     >
                       <Pin className="h-4 w-4" />
                     </button>
-                    <button onClick={() => openEdit(n)} className="rounded-lg p-1 text-slate-400 hover:text-emerald-600">
+                    <button onClick={() => openEdit(n)} className="rounded-lg p-1 text-slate-400 hover:text-sky-600">
                       <Edit3 className="h-4 w-4" />
                     </button>
                     <button onClick={() => setDeleteTarget(n)} className="rounded-lg p-1 text-slate-400 hover:text-rose-500">
@@ -290,7 +290,7 @@ export const NotesPage: React.FC = () => {
                 </p>
               </div>
               <div className="mt-4 flex flex-wrap items-center gap-1.5">
-                <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-400">
                   {n.category}
                 </span>
                 {n.tags.map((tag) => (
@@ -299,7 +299,7 @@ export const NotesPage: React.FC = () => {
                   </span>
                 ))}
                 {n.attachment_url && (
-                  <span className="flex items-center gap-1 text-[10px] text-emerald-600">
+                  <span className="flex items-center gap-1 text-[10px] text-sky-600">
                     <Paperclip className="h-3 w-3" /> Attachment
                   </span>
                 )}
@@ -331,14 +331,14 @@ export const NotesPage: React.FC = () => {
 
           {categorySelect === 'Other' && (
             <div>
-              <label className="mb-1 block text-xs font-medium text-emerald-700 dark:text-emerald-400">
+              <label className="mb-1 block text-xs font-medium text-sky-700 dark:text-sky-400">
                 Custom Category Name
               </label>
               <input
                 required
                 value={customCategory}
                 onChange={(e) => setCustomCategory(e.target.value)}
-                className="atlas-input border-emerald-500/50"
+                className="atlas-input border-sky-500/50"
                 placeholder="e.g. Grocery, Hostel, Gym, FYP..."
               />
             </div>

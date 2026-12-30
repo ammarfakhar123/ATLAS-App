@@ -51,7 +51,7 @@ export const InstallAppButton: React.FC = () => {
     <>
       <button
         onClick={handleClick}
-        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#046A38] to-[#0FA958] px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110"
+        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0284C7] to-[#2596FF] px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110"
         title="Install ATLAS on iPhone or Android"
       >
         <Download className="h-3.5 w-3.5" />
@@ -65,13 +65,13 @@ export const InstallAppButton: React.FC = () => {
         subtitle="Add ATLAS to your home screen with your green ATLAS icon and full-screen app experience."
       >
         <div className="space-y-4">
-          <div className="flex items-center gap-3 rounded-2xl bg-emerald-500/10 p-3.5">
+          <div className="flex items-center gap-3 rounded-2xl bg-sky-500/10 p-3.5">
             <AtlasLogo size="md" showText />
           </div>
 
           <div className="space-y-3 text-sm">
-            <div className="rounded-xl border border-emerald-950/10 p-3.5 dark:border-emerald-800/60">
-              <p className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-400">
+            <div className="rounded-xl border border-sky-950/10 p-3.5 dark:border-sky-800/60">
+              <p className="flex items-center gap-2 font-semibold text-sky-700 dark:text-sky-400">
                 <Smartphone className="h-4 w-4" /> iPhone (Safari)
               </p>
               <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-xs text-slate-600 dark:text-slate-300">
@@ -87,8 +87,8 @@ export const InstallAppButton: React.FC = () => {
               </ol>
             </div>
 
-            <div className="rounded-xl border border-emerald-950/10 p-3.5 dark:border-emerald-800/60">
-              <p className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-400">
+            <div className="rounded-xl border border-sky-950/10 p-3.5 dark:border-sky-800/60">
+              <p className="flex items-center gap-2 font-semibold text-sky-700 dark:text-sky-400">
                 <Smartphone className="h-4 w-4" /> Android (Chrome)
               </p>
               <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-xs text-slate-600 dark:text-slate-300">

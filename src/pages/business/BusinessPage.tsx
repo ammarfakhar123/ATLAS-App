@@ -666,13 +666,13 @@ export const BusinessPage: React.FC = () => {
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => setSummaryModalOpen(true)} className="atlas-btn-secondary">
-            <BarChart3 className="h-4 w-4 text-emerald-600" /> Summary
+            <BarChart3 className="h-4 w-4 text-sky-600" /> Summary
           </button>
           <button onClick={() => setBizExpModalOpen(true)} className="atlas-btn-secondary">
             <TrendingDown className="h-4 w-4 text-rose-500" /> + Business Expense
           </button>
           <button onClick={() => openInvoiceBuilder()} className="atlas-btn-secondary">
-            <FileText className="h-4 w-4 text-emerald-600" /> Create Invoice
+            <FileText className="h-4 w-4 text-sky-600" /> Create Invoice
           </button>
           <button onClick={openNewClient} className="atlas-btn-primary">
             <Plus className="h-4 w-4" /> Add Client
@@ -681,14 +681,14 @@ export const BusinessPage: React.FC = () => {
       </div>
 
       {/* Business Account Balance & Shift to Personal Banner */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-[#046A38] via-[#0B8F4B] to-[#34B84A] p-5 text-white shadow-glow">
+      <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-br from-[#0284C7] via-[#0B8F4B] to-[#34B84A] p-5 text-white shadow-glow">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#D9F99D]">
               Available Business Balance
             </p>
             <h2 className="mt-1 text-3xl font-extrabold">{formatCurrency(availableBusinessBalance, currency)}</h2>
-            <p className="mt-1 text-xs text-emerald-50/90">
+            <p className="mt-1 text-xs text-sky-50/90">
               Revenue In: {formatCurrency(totalRevenue, currency)} • Expenses Out:{' '}
               {formatCurrency(totalOperatingExpenses, currency)} • Shifted to Personal:{' '}
               {formatCurrency(totalShiftedToPersonal, currency)}
@@ -700,7 +700,7 @@ export const BusinessPage: React.FC = () => {
               setShiftModalOpen(true);
             }}
             disabled={availableBusinessBalance <= 0}
-            className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#046A38] shadow-sm transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#0284C7] shadow-sm transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ArrowRightLeft className="h-4 w-4" /> Shift to Personal Account
           </button>
@@ -711,9 +711,9 @@ export const BusinessPage: React.FC = () => {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           { label: 'Total Clients', val: String(clients.length), cls: '' },
-          { label: 'Active Monthly Retainers', val: String(monthlyClientsCount), cls: 'text-emerald-600 dark:text-emerald-400' },
+          { label: 'Active Monthly Retainers', val: String(monthlyClientsCount), cls: 'text-sky-600 dark:text-sky-400' },
           { label: 'Business Expenses Out', val: formatCurrency(totalOperatingExpenses, currency), cls: 'text-rose-500' },
-          { label: 'Shifted to Personal', val: formatCurrency(totalShiftedToPersonal, currency), cls: 'text-emerald-700 dark:text-emerald-300' },
+          { label: 'Shifted to Personal', val: formatCurrency(totalShiftedToPersonal, currency), cls: 'text-sky-700 dark:text-sky-300' },
         ].map((kpi) => (
           <div key={kpi.label} className="atlas-card p-4">
             <p className="text-xs text-slate-500 dark:text-atlas-muted">{kpi.label}</p>
@@ -727,7 +727,7 @@ export const BusinessPage: React.FC = () => {
         <button
           onClick={() => setTab('clients')}
           className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            tab === 'clients' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'
+            tab === 'clients' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
           }`}
         >
           Clients ({clients.length})
@@ -735,7 +735,7 @@ export const BusinessPage: React.FC = () => {
         <button
           onClick={() => setTab('invoices')}
           className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            tab === 'invoices' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'
+            tab === 'invoices' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
           }`}
         >
           Invoices ({invoices.length})
@@ -743,7 +743,7 @@ export const BusinessPage: React.FC = () => {
         <button
           onClick={() => setTab('expenses')}
           className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            tab === 'expenses' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'
+            tab === 'expenses' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
           }`}
         >
           Business Expenses &amp; Transfers ({bizExpenses.length})
@@ -778,7 +778,7 @@ export const BusinessPage: React.FC = () => {
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                               isMonthly
-                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                ? 'bg-sky-500/15 text-sky-700 dark:text-sky-400'
                                 : 'bg-sky-500/15 text-sky-700 dark:text-sky-400'
                             }`}
                           >
@@ -800,7 +800,7 @@ export const BusinessPage: React.FC = () => {
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => openEditClient(c)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-sky-50 hover:text-sky-600"
                           title="Edit client"
                         >
                           <Edit3 className="h-4 w-4" />
@@ -817,7 +817,7 @@ export const BusinessPage: React.FC = () => {
 
                     {c.services && <p className="mt-2 text-xs text-slate-500 dark:text-atlas-muted">{c.services}</p>}
 
-                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-emerald-50/50 p-3 text-xs dark:bg-atlas-secondary">
+                    <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-sky-50/50 p-3 text-xs dark:bg-atlas-secondary">
                       <div>
                         <span className="text-slate-500">{isMonthly ? 'Monthly Fee' : 'Project Value'}</span>
                         <p className="font-bold">{formatCurrency(Number(c.project_value), currency)}</p>
@@ -831,18 +831,18 @@ export const BusinessPage: React.FC = () => {
                                 type="month"
                                 value={billMonth}
                                 onChange={(e) => setBillMonth(c.id, e.target.value)}
-                                className="rounded-lg border border-emerald-950/15 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-atlas-card dark:text-slate-200"
+                                className="rounded-lg border border-sky-950/15 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-atlas-card dark:text-slate-200"
                                 title="Change billing month"
                               />
                             </div>
-                            <p className={`mt-1 font-bold ${paidSelectedMonth ? 'text-emerald-600' : 'text-amber-600'}`}>
+                            <p className={`mt-1 font-bold ${paidSelectedMonth ? 'text-sky-600' : 'text-amber-600'}`}>
                               {paidSelectedMonth ? 'PAID ✓' : 'Unpaid'}
                             </p>
                           </>
                         ) : (
                           <>
                             <span className="text-slate-500">Pending</span>
-                            <p className={`font-bold ${pending > 0 ? 'text-rose-500' : 'text-emerald-600'}`}>
+                            <p className={`font-bold ${pending > 0 ? 'text-rose-500' : 'text-sky-600'}`}>
                               {formatCurrency(pending, currency)}
                             </p>
                           </>
@@ -853,12 +853,12 @@ export const BusinessPage: React.FC = () => {
                     <div className="mt-3 flex flex-wrap gap-3 text-[11px] text-slate-500">
                       {c.email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" /> {c.email}</span>}
                       {c.phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" /> {c.phone}</span>}
-                      {c.follow_up_date && <span className="flex items-center gap-1 text-emerald-600"><Calendar className="h-3 w-3" /> Follow-up: {c.follow_up_date}</span>}
+                      {c.follow_up_date && <span className="flex items-center gap-1 text-sky-600"><Calendar className="h-3 w-3" /> Follow-up: {c.follow_up_date}</span>}
                     </div>
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="mt-4 flex flex-wrap gap-2 border-t border-emerald-950/10 pt-3 dark:border-slate-800">
+                  <div className="mt-4 flex flex-wrap gap-2 border-t border-sky-950/10 pt-3 dark:border-slate-800">
                     <button onClick={() => openInvoiceBuilder(c, isMonthly ? billMonth : undefined)} className="atlas-btn-secondary py-1.5 text-xs">
                       <FileText className="h-3.5 w-3.5" /> Invoice
                     </button>
@@ -901,12 +901,12 @@ export const BusinessPage: React.FC = () => {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold">{inv.invoice_number}</span>
-                      <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                      <span className="text-sm font-semibold text-sky-700 dark:text-sky-400">
                         {inv.client_business || inv.client_name}
                       </span>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                          isPaid ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-700'
+                          isPaid ? 'bg-sky-500/15 text-sky-600' : 'bg-amber-500/15 text-amber-700'
                         }`}
                       >
                         {isPaid ? 'PAID' : 'UNPAID'}
@@ -979,7 +979,7 @@ export const BusinessPage: React.FC = () => {
             onAction={() => setBizExpModalOpen(true)}
           />
         ) : (
-          <div className="atlas-card divide-y divide-emerald-950/10 p-5 dark:divide-slate-800">
+          <div className="atlas-card divide-y divide-sky-950/10 p-5 dark:divide-slate-800">
             {bizExpenses.map((e) => {
               const isShift = e.category === 'Transfer to Personal';
               return (
@@ -990,7 +990,7 @@ export const BusinessPage: React.FC = () => {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                           isShift
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                            ? 'bg-sky-500/15 text-sky-700 dark:text-sky-400'
                             : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
                         }`}
                       >
@@ -1002,7 +1002,7 @@ export const BusinessPage: React.FC = () => {
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className={`text-sm font-bold ${isShift ? 'text-emerald-600' : 'text-rose-500'}`}>
+                    <span className={`text-sm font-bold ${isShift ? 'text-sky-600' : 'text-rose-500'}`}>
                       -{formatCurrency(Number(e.amount), currency)}
                     </span>
                     <button onClick={() => deleteBizExpense(e.id)} className="text-slate-400 hover:text-rose-500">
@@ -1073,9 +1073,9 @@ export const BusinessPage: React.FC = () => {
             <div className="space-y-5">
               {/* Top 4 Numbers */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-xl bg-emerald-500/10 p-3">
-                  <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">Total Aaye (In)</p>
-                  <p className="mt-1 text-base font-extrabold text-emerald-700 dark:text-emerald-300">
+                <div className="rounded-xl bg-sky-500/10 p-3">
+                  <p className="text-[11px] font-semibold text-sky-700 dark:text-sky-400">Total Aaye (In)</p>
+                  <p className="mt-1 text-base font-extrabold text-sky-700 dark:text-sky-300">
                     +{formatCurrency(totalRevenue, currency)}
                   </p>
                 </div>
@@ -1091,7 +1091,7 @@ export const BusinessPage: React.FC = () => {
                     -{formatCurrency(totalShiftedToPersonal, currency)}
                   </p>
                 </div>
-                <div className="rounded-xl bg-gradient-to-br from-[#046A38] to-[#0FA958] p-3 text-white">
+                <div className="rounded-xl bg-gradient-to-br from-[#0284C7] to-[#2596FF] p-3 text-white">
                   <p className="text-[11px] font-semibold text-[#D9F99D]">Net Remaining</p>
                   <p className="mt-1 text-base font-extrabold">{formatCurrency(availableBusinessBalance, currency)}</p>
                 </div>
@@ -1126,7 +1126,7 @@ export const BusinessPage: React.FC = () => {
                     No business payments or expenses recorded yet.
                   </p>
                 ) : (
-                  <div className="max-h-72 divide-y divide-emerald-950/10 overflow-y-auto rounded-xl border border-emerald-950/10 px-3 dark:divide-slate-800 dark:border-slate-800">
+                  <div className="max-h-72 divide-y divide-sky-950/10 overflow-y-auto rounded-xl border border-sky-950/10 px-3 dark:divide-slate-800 dark:border-slate-800">
                     {combinedLedger.map((row) => (
                       <div key={row.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
                         <div>
@@ -1137,7 +1137,7 @@ export const BusinessPage: React.FC = () => {
                         </div>
                         <span
                           className={`shrink-0 font-bold ${
-                            row.flow === 'in' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'
+                            row.flow === 'in' ? 'text-sky-600 dark:text-sky-400' : 'text-rose-500'
                           }`}
                         >
                           {row.flow === 'in' ? '+' : '-'}
@@ -1243,7 +1243,7 @@ export const BusinessPage: React.FC = () => {
               type="button"
               onClick={() => setBillingType('monthly')}
               className={`rounded-xl py-2.5 text-xs font-semibold ${
-                billingType === 'monthly' ? 'bg-emerald-600 text-white' : 'atlas-btn-secondary'
+                billingType === 'monthly' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
               }`}
             >
               Monthly Client (Recurring)
@@ -1392,7 +1392,7 @@ export const BusinessPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setInvItems([...invItems, { description: '', amount: 0 }])}
-                className="text-xs font-semibold text-emerald-600 hover:underline"
+                className="text-xs font-semibold text-sky-600 hover:underline"
               >
                 + Add Item
               </button>
@@ -1433,8 +1433,8 @@ export const BusinessPage: React.FC = () => {
           </div>
 
           {/* Embedded Payment Details Preview */}
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs">
-            <p className="font-bold text-emerald-700 dark:text-emerald-400">Payment Details Included on Invoice:</p>
+          <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5 text-xs">
+            <p className="font-bold text-sky-700 dark:text-sky-400">Payment Details Included on Invoice:</p>
             <p className="mt-1">
               <strong>Account Holder:</strong> {PAYMENT_ACCOUNT.accountTitle} •{' '}
               <strong>Account:</strong> {PAYMENT_ACCOUNT.bankName} •{' '}
@@ -1447,7 +1447,7 @@ export const BusinessPage: React.FC = () => {
             <input value={invNotes} onChange={(e) => setInvNotes(e.target.value)} className="atlas-input" placeholder="Thank you for your business!" />
           </div>
 
-          <div className="flex items-center justify-between border-t border-emerald-950/10 pt-4 dark:border-slate-800">
+          <div className="flex items-center justify-between border-t border-sky-950/10 pt-4 dark:border-slate-800">
             <p className="text-sm font-bold">
               Total: {formatCurrency(invItems.reduce((s, it) => s + Number(it.amount || 0), 0), currency)}
             </p>

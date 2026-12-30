@@ -223,7 +223,7 @@ export const StudyPage: React.FC = () => {
               return (
                 <div key={a.id} className="atlas-card flex items-center justify-between gap-4 p-4">
                   <button onClick={() => toggleAssignmentStatus(a)} className="flex flex-1 items-center gap-3 text-left">
-                    <CheckCircle2 className={`h-5 w-5 ${a.status === 'submitted' ? 'text-emerald-500' : 'text-slate-400'}`} />
+                    <CheckCircle2 className={`h-5 w-5 ${a.status === 'submitted' ? 'text-sky-500' : 'text-slate-400'}`} />
                     <div>
                       <p className={`text-sm font-semibold ${a.status === 'submitted' ? 'line-through opacity-50' : ''}`}>
                         {a.title}

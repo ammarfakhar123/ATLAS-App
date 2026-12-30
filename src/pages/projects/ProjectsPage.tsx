@@ -393,7 +393,7 @@ export const ProjectsPage: React.FC = () => {
                   key={p.id}
                   onClick={() => setSelected(p)}
                   className={`atlas-card cursor-pointer p-4 transition ${
-                    selected?.id === p.id ? 'border-emerald-500 ring-1 ring-emerald-500/40' : 'hover:border-emerald-500/40'
+                    selected?.id === p.id ? 'border-sky-500 ring-1 ring-sky-500/40' : 'hover:border-sky-500/40'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -403,15 +403,15 @@ export const ProjectsPage: React.FC = () => {
                         {p.category} • {p.status}
                       </span>
                     </div>
-                    <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{p.progress}%</span>
+                    <span className="text-xs font-bold text-sky-600 dark:text-sky-400">{p.progress}%</span>
                   </div>
                   {linked && (
-                    <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-400">
                       <Briefcase className="h-3 w-3" /> {linked.company || linked.name}
                     </p>
                   )}
                   <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                    <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${p.progress}%` }} />
+                    <div className="h-full rounded-full bg-sky-500 transition-all" style={{ width: `${p.progress}%` }} />
                   </div>
                   {p.deadline && (
                     <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-400">
@@ -440,7 +440,7 @@ export const ProjectsPage: React.FC = () => {
                     {(() => {
                       const linked = getLinkedClient(selected);
                       return linked ? (
-                        <div className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-800 dark:text-emerald-300">
+                        <div className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-xl bg-sky-500/10 px-3 py-1.5 text-xs text-sky-800 dark:text-sky-300">
                           <Briefcase className="h-3.5 w-3.5" />
                           <strong>Client:</strong> {linked.name}
                           {linked.company ? ` (${linked.company})` : ''}
@@ -490,7 +490,7 @@ export const ProjectsPage: React.FC = () => {
                         onClick={() => toggleProjectTask(pt)}
                         className="flex w-full items-center gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-left text-sm dark:bg-atlas-secondary"
                       >
-                        {pt.completed ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <Circle className="h-4 w-4 text-slate-400" />}
+                        {pt.completed ? <CheckCircle2 className="h-4 w-4 text-sky-500" /> : <Circle className="h-4 w-4 text-slate-400" />}
                         <span className={pt.completed ? 'line-through opacity-50' : ''}>{pt.title}</span>
                       </button>
                     ))}
@@ -500,7 +500,7 @@ export const ProjectsPage: React.FC = () => {
                 {/* Milestones */}
                 <div>
                   <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-                    <Flag className="h-4 w-4 text-emerald-600" /> Milestones
+                    <Flag className="h-4 w-4 text-sky-600" /> Milestones
                   </h3>
                   <form onSubmit={addMilestone} className="mb-3 flex gap-2">
                     <input
@@ -518,7 +518,7 @@ export const ProjectsPage: React.FC = () => {
                         onClick={() => toggleMilestone(m)}
                         className="flex w-full items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-2.5 text-left text-sm dark:border-slate-800"
                       >
-                        {m.completed ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <Circle className="h-4 w-4 text-emerald-600" />}
+                        {m.completed ? <CheckCircle2 className="h-4 w-4 text-sky-500" /> : <Circle className="h-4 w-4 text-sky-600" />}
                         <span className={m.completed ? 'line-through opacity-50' : ''}>{m.title}</span>
                       </button>
                     ))}
@@ -590,14 +590,14 @@ export const ProjectsPage: React.FC = () => {
                 max={100}
                 value={progress}
                 onChange={(e) => setProgress(Number(e.target.value))}
-                className="mt-2.5 w-full accent-emerald-600"
+                className="mt-2.5 w-full accent-sky-600"
               />
             </div>
           </div>
 
           {/* Linked Client Details (Two-Way Synced with Business & Clients) */}
-          <div className="space-y-3 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4">
-            <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+          <div className="space-y-3 rounded-2xl border border-sky-500/25 bg-sky-500/5 p-4">
+            <p className="text-xs font-bold text-sky-700 dark:text-sky-400">
               Linked Client Details (Auto-syncs to Business &amp; Clients)
             </p>
             <div className="grid gap-3 sm:grid-cols-2">

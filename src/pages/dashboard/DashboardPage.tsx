@@ -330,7 +330,7 @@ export const DashboardPage: React.FC = () => {
                 <Clock className="h-4 w-4" /> Live Time &amp; Date
               </span>
               {liveLoc && liveLoc.temperature !== null ? (
-                <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                <span className="flex items-center gap-1.5 rounded-full bg-sky-500/10 px-2.5 py-1 text-xs font-medium text-sky-700 dark:text-sky-400">
                   <CloudSun className="h-3.5 w-3.5" /> {liveLoc.temperature}°C • {liveLoc.weatherLabel} • {activeCity}
                 </span>
               ) : (
@@ -350,12 +350,12 @@ export const DashboardPage: React.FC = () => {
 
       case 'namaz':
         return (
-          <div key={w.id} className="atlas-card border-emerald-500/25 p-5 lg:col-span-2">
+          <div key={w.id} className="atlas-card border-sky-500/25 p-5 lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Link to="/islamic/namaz" className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-500">
+              <Link to="/islamic/namaz" className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-500">
                 <MoonStar className="h-4 w-4" /> Today&apos;s Namaz Schedule
               </Link>
-              <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-500">
+              <span className="rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-500">
                 Next: {formatPrayerName(schedule.nextPrayer)} in {formatCountdown(schedule.nextPrayerTime, now)}
               </span>
             </div>
@@ -369,16 +369,16 @@ export const DashboardPage: React.FC = () => {
                     onClick={() => togglePrayer(key)}
                     className={`flex flex-col items-center rounded-xl border p-2.5 text-center transition ${
                       done
-                        ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-400'
+                        ? 'border-sky-500/50 bg-sky-500/15 text-sky-400'
                         : isNext
                           ? 'border-atlas-gold/50 bg-atlas-gold/10'
-                          : 'border-slate-200 hover:border-emerald-500/40 dark:border-slate-800'
+                          : 'border-slate-200 hover:border-sky-500/40 dark:border-slate-800'
                     }`}
                   >
                     <span className="text-xs font-semibold">{formatPrayerName(key)}</span>
                     <span className="mt-1 text-[11px] opacity-80">{formatTimeShort(schedule[key])}</span>
                     <span className="mt-1.5">
-                      {done ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <Circle className="h-4 w-4 opacity-40" />}
+                      {done ? <CheckCircle2 className="h-4 w-4 text-sky-500" /> : <Circle className="h-4 w-4 opacity-40" />}
                     </span>
                   </button>
                 );
@@ -398,7 +398,7 @@ export const DashboardPage: React.FC = () => {
                 <span className="rounded-full bg-rose-500/10 px-3 py-1 text-xs font-bold text-rose-600 dark:text-rose-400">
                   Total: {formatCurrency(todayDailyTotal, currency)}
                 </span>
-                <Link to="/daily-expenses" className="text-xs font-semibold text-emerald-600 hover:underline">
+                <Link to="/daily-expenses" className="text-xs font-semibold text-sky-600 hover:underline">
                   Full Log
                 </Link>
               </div>
@@ -457,7 +457,7 @@ export const DashboardPage: React.FC = () => {
         return (
           <div key={w.id} className="atlas-card p-5">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-500">
+              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-500">
                 <BookOpen className="h-4 w-4" /> Daily Azkar
               </span>
               <Link to="/islamic/azkar" className="text-xs font-medium text-atlas-gold hover:underline">
@@ -476,7 +476,7 @@ export const DashboardPage: React.FC = () => {
               </Link>
             </div>
             <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-              <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${azkarPercent}%` }} />
+              <div className="h-full rounded-full bg-sky-500 transition-all" style={{ width: `${azkarPercent}%` }} />
             </div>
           </div>
         );
@@ -514,9 +514,9 @@ export const DashboardPage: React.FC = () => {
               </Link>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <div className="rounded-xl bg-emerald-500/10 p-3">
-                <p className="text-[11px] text-emerald-500">Income</p>
-                <p className="mt-0.5 text-base font-bold text-emerald-400">{formatCurrency(monthlyIncome, currency)}</p>
+              <div className="rounded-xl bg-sky-500/10 p-3">
+                <p className="text-[11px] text-sky-500">Income</p>
+                <p className="mt-0.5 text-base font-bold text-sky-400">{formatCurrency(monthlyIncome, currency)}</p>
               </div>
               <div className="rounded-xl bg-rose-500/10 p-3">
                 <p className="text-[11px] text-rose-500">Expenses</p>
@@ -550,7 +550,7 @@ export const DashboardPage: React.FC = () => {
                     className="flex w-full items-center gap-3 rounded-xl border border-slate-200/70 px-3 py-2.5 text-left text-sm transition hover:border-atlas-gold/40 dark:border-slate-800"
                   >
                     {t.status === 'completed' ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-sky-500" />
                     ) : (
                       <Circle className="h-4 w-4 shrink-0 text-slate-400" />
                     )}
@@ -630,11 +630,11 @@ export const DashboardPage: React.FC = () => {
 
       case 'ai_quick':
         return (
-          <div key={w.id} className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-[#046A38] via-[#0B8F4B] to-[#34B84A] p-5 text-white shadow-glow">
+          <div key={w.id} className="rounded-2xl border border-sky-500/30 bg-gradient-to-br from-[#0284C7] via-[#0B8F4B] to-[#34B84A] p-5 text-white shadow-glow">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#D9F99D]">
               <Sparkles className="h-4 w-4" /> ATLAS AI Quick Access
             </div>
-            <p className="mt-2 text-xs text-emerald-50/95">
+            <p className="mt-2 text-xs text-sky-50/95">
               Ask about pending tasks, next Namaz, monthly earnings, or create a study schedule.
             </p>
             <form onSubmit={handleQuickAI} className="mt-4 flex gap-2">
@@ -643,11 +643,11 @@ export const DashboardPage: React.FC = () => {
                 value={aiPrompt}
                 onChange={(e) => setAiPrompt(e.target.value)}
                 placeholder="Ask ATLAS anything..."
-                className="w-full flex-1 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2.5 text-sm text-white placeholder:text-emerald-100/80 focus:border-white focus:outline-none"
+                className="w-full flex-1 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2.5 text-sm text-white placeholder:text-sky-100/80 focus:border-white focus:outline-none"
               />
               <button
                 type="submit"
-                className="inline-flex items-center justify-center rounded-xl bg-white px-3.5 text-[#046A38] shadow-sm transition hover:bg-emerald-50"
+                className="inline-flex items-center justify-center rounded-xl bg-white px-3.5 text-[#0284C7] shadow-sm transition hover:bg-sky-50"
                 aria-label="Ask AI"
               >
                 <Send className="h-4 w-4" />
@@ -681,9 +681,9 @@ export const DashboardPage: React.FC = () => {
         {isEnabled('tasks') && (
           <Link
             to="/tasks"
-            className="flex items-center gap-2.5 rounded-2xl border border-emerald-950/10 bg-white p-3.5 text-xs font-bold shadow-sm transition active:scale-95 hover:border-emerald-500/40 dark:border-slate-800 dark:bg-atlas-card"
+            className="flex items-center gap-2.5 rounded-2xl border border-sky-950/10 bg-white p-3.5 text-xs font-bold shadow-sm transition active:scale-95 hover:border-sky-500/40 dark:border-slate-800 dark:bg-atlas-card"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
               <CheckSquare className="h-4 w-4" />
             </span>
             <span>My Tasks</span>
@@ -692,7 +692,7 @@ export const DashboardPage: React.FC = () => {
         {isEnabled('daily_expenses') && (
           <Link
             to="/daily-expenses"
-            className="flex items-center gap-2.5 rounded-2xl border border-emerald-950/10 bg-white p-3.5 text-xs font-bold shadow-sm transition active:scale-95 hover:border-emerald-500/40 dark:border-slate-800 dark:bg-atlas-card"
+            className="flex items-center gap-2.5 rounded-2xl border border-sky-950/10 bg-white p-3.5 text-xs font-bold shadow-sm transition active:scale-95 hover:border-sky-500/40 dark:border-slate-800 dark:bg-atlas-card"
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-500">
               <Receipt className="h-4 w-4" />
@@ -703,9 +703,9 @@ export const DashboardPage: React.FC = () => {
         {isEnabled('savings') && (
           <Link
             to="/savings"
-            className="flex items-center gap-2.5 rounded-2xl border border-emerald-950/10 bg-white p-3.5 text-xs font-bold shadow-sm transition active:scale-95 hover:border-emerald-500/40 dark:border-slate-800 dark:bg-atlas-card"
+            className="flex items-center gap-2.5 rounded-2xl border border-sky-950/10 bg-white p-3.5 text-xs font-bold shadow-sm transition active:scale-95 hover:border-sky-500/40 dark:border-slate-800 dark:bg-atlas-card"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600">
               <Wallet className="h-4 w-4" />
             </span>
             <span>My Savings</span>
@@ -713,7 +713,7 @@ export const DashboardPage: React.FC = () => {
         )}
         <Link
           to="/assistant"
-          className="flex items-center gap-2.5 rounded-2xl border border-emerald-500/30 bg-gradient-to-r from-[#046A38] to-[#0FA958] p-3.5 text-xs font-bold text-white shadow-sm transition active:scale-95"
+          className="flex items-center gap-2.5 rounded-2xl border border-sky-500/30 bg-gradient-to-r from-[#0284C7] to-[#2596FF] p-3.5 text-xs font-bold text-white shadow-sm transition active:scale-95"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/20 text-white">
             <Sparkles className="h-4 w-4" />
@@ -769,7 +769,7 @@ export const DashboardPage: React.FC = () => {
                 </button>
                 <button
                   onClick={() => toggleWidgetVisibility(w.id)}
-                  className={`rounded-lg p-1.5 ${w.visible ? 'text-emerald-500' : 'text-slate-400'}`}
+                  className={`rounded-lg p-1.5 ${w.visible ? 'text-sky-500' : 'text-slate-400'}`}
                 >
                   {w.visible ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
                 </button>

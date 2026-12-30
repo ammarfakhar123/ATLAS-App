@@ -513,8 +513,8 @@ export const AssistantPage: React.FC = () => {
                 onClick={() => setActiveConvId(conv.id)}
                 className={`group flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-xs font-medium transition ${
                   activeConvId === conv.id
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                    : 'text-slate-600 hover:bg-emerald-50 dark:text-slate-300 dark:hover:bg-slate-800/70'
+                    ? 'bg-sky-500/15 text-sky-700 dark:text-sky-400'
+                    : 'text-slate-600 hover:bg-sky-50 dark:text-slate-300 dark:hover:bg-slate-800/70'
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2">
@@ -539,9 +539,9 @@ export const AssistantPage: React.FC = () => {
 
       {/* Chat Area */}
       <div className="atlas-card flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-950/10 px-5 py-3.5 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sky-950/10 px-5 py-3.5 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#046A38] to-[#0FA958] text-white shadow-sm">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0284C7] to-[#2596FF] text-white shadow-sm">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
@@ -555,7 +555,7 @@ export const AssistantPage: React.FC = () => {
           <select
             value={voiceLang}
             onChange={(e) => setVoiceLang(e.target.value as 'en-PK' | 'ur-PK' | 'en-US')}
-            className="rounded-xl border border-emerald-950/15 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-atlas-secondary dark:text-slate-200"
+            className="rounded-xl border border-sky-950/15 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-atlas-secondary dark:text-slate-200"
             title="Voice input language"
           >
             <option value="en-PK">Mic: Roman Urdu / Eng</option>
@@ -573,7 +573,7 @@ export const AssistantPage: React.FC = () => {
                 className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full shadow-glow transition active:scale-95 ${
                   listening
                     ? 'animate-pulse bg-rose-500 text-white'
-                    : 'bg-gradient-to-br from-[#046A38] via-[#0FA958] to-[#84E148] text-white'
+                    : 'bg-gradient-to-br from-[#0284C7] via-[#2596FF] to-[#7DD3FC] text-white'
                 }`}
                 aria-label="Start voice input"
               >
@@ -591,27 +591,27 @@ export const AssistantPage: React.FC = () => {
           {messages.map((m) => (
             <div key={m.id} className={`flex gap-3 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               {m.role !== 'user' && (
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
                   <Bot className="h-4 w-4" />
                 </div>
               )}
               <div
                 className={`max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                   m.role === 'user'
-                    ? 'bg-gradient-to-r from-[#046A38] to-[#0FA958] font-medium text-white'
-                    : 'border border-emerald-950/10 bg-emerald-50/40 dark:border-slate-800 dark:bg-atlas-secondary'
+                    ? 'bg-gradient-to-r from-[#0284C7] to-[#2596FF] font-medium text-white'
+                    : 'border border-sky-950/10 bg-sky-50/40 dark:border-slate-800 dark:bg-atlas-secondary'
                 }`}
               >
                 <p className="whitespace-pre-wrap">{m.content}</p>
                 {m.action_taken && (
-                  <div className="mt-2.5 flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  <div className="mt-2.5 flex items-center gap-1.5 rounded-lg bg-sky-500/15 px-2.5 py-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Done: {String(m.action_taken.title || m.action_taken.type)}
                   </div>
                 )}
               </div>
               {m.role === 'user' && (
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800 dark:bg-slate-800 dark:text-slate-200">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-800 dark:bg-slate-800 dark:text-slate-200">
                   <UserIcon className="h-4 w-4" />
                 </div>
               )}
@@ -620,7 +620,7 @@ export const AssistantPage: React.FC = () => {
 
           {sending && (
             <div className="flex items-center gap-2 text-xs text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin text-emerald-600" /> ATLAS is thinking...
+              <Loader2 className="h-4 w-4 animate-spin text-sky-600" /> ATLAS is thinking...
             </div>
           )}
           <div ref={endRef} />
@@ -632,7 +632,7 @@ export const AssistantPage: React.FC = () => {
             e.preventDefault();
             handleSend();
           }}
-          className="border-t border-emerald-950/10 p-4 dark:border-slate-800"
+          className="border-t border-sky-950/10 p-4 dark:border-slate-800"
         >
           {listening && (
             <div className="mb-2 flex items-center gap-2 rounded-xl bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">
@@ -647,7 +647,7 @@ export const AssistantPage: React.FC = () => {
               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition ${
                 listening
                   ? 'animate-pulse bg-rose-500 text-white shadow-md'
-                  : 'border border-emerald-950/15 bg-white text-emerald-700 hover:bg-emerald-50 dark:border-slate-700 dark:bg-atlas-secondary dark:text-emerald-400'
+                  : 'border border-sky-950/15 bg-white text-sky-700 hover:bg-sky-50 dark:border-slate-700 dark:bg-atlas-secondary dark:text-sky-400'
               }`}
               title={listening ? 'Stop listening' : 'Speak to ATLAS (Speech-to-Text)'}
               aria-label="Toggle microphone"

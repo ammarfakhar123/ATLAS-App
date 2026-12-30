@@ -67,10 +67,10 @@ export const AuthPage: React.FC<{ initialMode?: AuthMode }> = ({ initialMode = '
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F6FBF8] dark:bg-atlas-bg">
+    <div className="flex min-h-screen bg-[#F4F9FF] dark:bg-atlas-bg">
       {/* Left Brand Showcase — High-contrast Emerald-to-Lime Gradient matching ATLAS Logo */}
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#034C29] via-[#077A41] to-[#0FA958] p-12 text-white lg:flex lg:w-1/2">
-        <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-[#84E148]/25 blur-3xl" />
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#034C29] via-[#077A41] to-[#2596FF] p-12 text-white lg:flex lg:w-1/2">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-[#7DD3FC]/25 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-24 -right-24 h-96 w-96 rounded-full bg-[#A3E635]/20 blur-3xl" />
 
         <div className="relative z-10 flex items-center gap-3">
@@ -87,7 +87,7 @@ export const AuthPage: React.FC<{ initialMode?: AuthMode }> = ({ initialMode = '
           <h2 className="text-4xl font-bold leading-tight text-white">
             One intelligent command center for your <span className="text-[#C6F68D]">entire life</span>.
           </h2>
-          <p className="text-base leading-relaxed text-emerald-50/90">
+          <p className="text-base leading-relaxed text-sky-50/90">
             Manage daily Namaz &amp; Azkar, tasks, projects, business clients, personal finances, university studies, habits, and your private AI voice assistant — all in one place.
           </p>
 
@@ -105,7 +105,7 @@ export const AuthPage: React.FC<{ initialMode?: AuthMode }> = ({ initialMode = '
           </div>
         </div>
 
-        <p className="relative z-10 text-xs text-emerald-100/75">
+        <p className="relative z-10 text-xs text-sky-100/75">
           © {new Date().getFullYear()} ATLAS Personal AI OS. Private, encrypted, and built for daily excellence.
         </p>
       </div>
@@ -119,10 +119,10 @@ export const AuthPage: React.FC<{ initialMode?: AuthMode }> = ({ initialMode = '
         >
           <div className="flex flex-col items-center text-center lg:hidden">
             <AtlasLogo size="xl" />
-            <span className="mt-2.5 bg-gradient-to-r from-[#046A38] via-[#0FA958] to-[#52C42E] bg-clip-text text-xl font-extrabold tracking-widest text-transparent">
+            <span className="mt-2.5 bg-gradient-to-r from-[#0284C7] via-[#2596FF] to-[#52C42E] bg-clip-text text-xl font-extrabold tracking-widest text-transparent">
               ATLAS
             </span>
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-emerald-700/80 dark:text-emerald-400">
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-sky-700/80 dark:text-sky-400">
               Personal AI OS
             </span>
           </div>

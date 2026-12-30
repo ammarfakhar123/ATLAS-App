@@ -249,7 +249,7 @@ export const TasksPage: React.FC = () => {
               <div className="flex min-w-0 flex-1 items-start gap-3">
                 <button onClick={() => toggleComplete(task)} className="mt-0.5 shrink-0">
                   {task.status === 'completed' ? (
-                    <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                    <CheckCircle2 className="h-5 w-5 text-sky-500" />
                   ) : (
                     <Circle className="h-5 w-5 text-slate-400 hover:text-atlas-gold" />
                   )}

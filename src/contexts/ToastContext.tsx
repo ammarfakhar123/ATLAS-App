@@ -51,7 +51,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               exit={{ opacity: 0, y: 10, scale: 0.96 }}
               className="pointer-events-auto flex max-w-sm items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-900 shadow-lg dark:border-slate-700/80 dark:bg-atlas-card dark:text-atlas-text"
             >
-              {item.type === 'success' && <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />}
+              {item.type === 'success' && <CheckCircle2 className="h-4 w-4 shrink-0 text-sky-500" />}
               {item.type === 'error' && <AlertCircle className="h-4 w-4 shrink-0 text-rose-500" />}
               {item.type === 'info' && <Info className="h-4 w-4 shrink-0 text-atlas-gold" />}
               <span className="flex-1">{item.message}</span>

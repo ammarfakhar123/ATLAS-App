@@ -125,7 +125,7 @@ export const OnboardingPage: React.FC = () => {
             },
           ]),
           supabase.from('habits').insert([
-            { user_id: user.id, name: 'Wake up for Fajr', category: 'Islamic', color: '#10B981' },
+            { user_id: user.id, name: 'Wake up for Fajr', category: 'Islamic', color: '#2596FF' },
             { user_id: user.id, name: 'Drink 8 glasses of water', category: 'Health', color: '#38BDF8' },
             { user_id: user.id, name: 'Read 20 minutes', category: 'Personal', color: '#D4A84F' },
           ]),
@@ -143,11 +143,11 @@ export const OnboardingPage: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F6FBF8] p-4 dark:bg-atlas-bg">
+    <div className="flex min-h-screen items-center justify-center bg-[#F4F9FF] p-4 dark:bg-atlas-bg">
       <div className="w-full max-w-2xl">
         <div className="mb-6 flex flex-col items-center text-center">
           <AtlasLogo size="xl" />
-          <h1 className="mt-3 text-2xl font-bold text-[#0B1F16] dark:text-white">Welcome to ATLAS</h1>
+          <h1 className="mt-3 text-2xl font-bold text-[#0B192C] dark:text-white">Welcome to ATLAS</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-atlas-muted">
             Personalize your profile, location for accurate Namaz timings, and workspace preferences.
           </p>
@@ -184,9 +184,9 @@ export const OnboardingPage: React.FC = () => {
           </div>
 
           {/* Location & Namaz Setup */}
-          <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-4 space-y-4">
+          <div className="rounded-2xl border border-sky-500/25 bg-sky-500/5 p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+              <div className="flex items-center gap-2 text-sm font-semibold text-sky-600 dark:text-sky-400">
                 <Compass className="h-4 w-4" />
                 Location &amp; Namaz Calculation
               </div>
@@ -194,7 +194,7 @@ export const OnboardingPage: React.FC = () => {
                 type="button"
                 onClick={detectLocation}
                 disabled={locating}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-600 transition hover:bg-emerald-500/25 dark:text-emerald-400"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-600 transition hover:bg-sky-500/25 dark:text-sky-400"
               >
                 {locating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
                 Use My GPS Location

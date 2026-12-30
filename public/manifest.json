@@ -4,8 +4,8 @@
   "description": "Your personal AI operating system for daily productivity, Islamic routines, projects, business, finance, and studies.",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#F6FBF8",
-  "theme_color": "#0FA958",
+  "background_color": "#F4F9FF",
+  "theme_color": "#2596FF",
   "icons": [
     {
       "src": "/atlas-logo.png",

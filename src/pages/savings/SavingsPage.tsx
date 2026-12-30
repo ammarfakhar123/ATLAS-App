@@ -175,14 +175,14 @@ export const SavingsPage: React.FC = () => {
       </div>
 
       {/* Main Expected Savings Forecast Banner */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-[#046A38] via-[#0B8F4B] to-[#34B84A] p-6 text-white shadow-glow">
+      <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-br from-[#0284C7] via-[#0B8F4B] to-[#34B84A] p-6 text-white shadow-glow">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#D9F99D]">
               Expected Total Savings Till {savingsTargetMonth}
             </p>
             <h2 className="mt-1 text-4xl font-extrabold">{formatCurrency(expectedTotalTillTarget, currency)}</h2>
-            <p className="mt-2 text-xs text-emerald-50/90">
+            <p className="mt-2 text-xs text-sky-50/90">
               Your Saved Balance: <strong>{formatCurrency(totalActualSavings, currency)}</strong> • Pending Dues till{' '}
               <strong>{savingsTargetMonth}</strong>: <strong>{formatCurrency(pendingDuesTillTarget, currency)}</strong>
             </p>
@@ -195,7 +195,7 @@ export const SavingsPage: React.FC = () => {
               type="month"
               value={savingsTargetMonth}
               onChange={(e) => setSavingsTargetMonth(e.target.value)}
-              className="mt-1.5 rounded-lg border border-white/25 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#0B1F16] focus:outline-none"
+              className="mt-1.5 rounded-lg border border-white/25 bg-white/95 px-3 py-1.5 text-xs font-semibold text-[#0B192C] focus:outline-none"
             />
           </div>
         </div>
@@ -205,7 +205,7 @@ export const SavingsPage: React.FC = () => {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="atlas-card p-5">
           <p className="text-xs font-semibold text-slate-500">Actual Saved So Far (Your Vault)</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+          <p className="mt-1 text-2xl font-bold text-sky-600 dark:text-sky-400">
             {formatCurrency(totalActualSavings, currency)}
           </p>
         </div>
@@ -225,7 +225,7 @@ export const SavingsPage: React.FC = () => {
           onAction={() => setModalOpen(true)}
         />
       ) : (
-        <div className="atlas-card divide-y divide-emerald-950/10 p-5 dark:divide-slate-800">
+        <div className="atlas-card divide-y divide-sky-950/10 p-5 dark:divide-slate-800">
           <h3 className="pb-3 text-sm font-bold">Savings History</h3>
           {savingsEntries.map((s) => (
             <div key={s.id} className="flex items-center justify-between py-3">
@@ -234,7 +234,7 @@ export const SavingsPage: React.FC = () => {
                 <p className="text-xs text-slate-500">{s.saved_date}</p>
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                <span className="text-sm font-bold text-sky-600 dark:text-sky-400">
                   +{formatCurrency(Number(s.amount), currency)}
                 </span>
                 <button onClick={() => setDeleteTarget(s)} className="text-slate-400 hover:text-rose-500">
@@ -273,7 +273,7 @@ export const SavingsPage: React.FC = () => {
               type="checkbox"
               checked={alsoRecordOut}
               onChange={(e) => setAlsoRecordOut(e.target.checked)}
-              className="h-4 w-4 accent-emerald-600"
+              className="h-4 w-4 accent-sky-600"
             />
             Also record as &quot;Money Out → Transferred to Savings&quot; in Monthly Finance
           </label>

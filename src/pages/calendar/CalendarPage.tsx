@@ -245,7 +245,7 @@ export const CalendarPage: React.FC = () => {
                     onClick={() => toggleReminder(r)}
                     className="flex w-full items-center gap-2.5 rounded-xl bg-slate-50 p-2.5 text-left text-xs dark:bg-atlas-secondary"
                   >
-                    <CheckCircle2 className={`h-4 w-4 shrink-0 ${r.is_completed ? 'text-emerald-500' : 'text-slate-400'}`} />
+                    <CheckCircle2 className={`h-4 w-4 shrink-0 ${r.is_completed ? 'text-sky-500' : 'text-slate-400'}`} />
                     <div className="min-w-0 flex-1">
                       <p className={`truncate font-semibold ${r.is_completed ? 'line-through opacity-50' : ''}`}>{r.title}</p>
                       <p className="text-[11px] text-slate-500">{new Date(r.remind_at).toLocaleString()}</p>

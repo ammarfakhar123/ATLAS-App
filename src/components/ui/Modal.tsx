@@ -43,7 +43,7 @@ export const Modal: React.FC<ModalProps> = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 40 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-            className={`relative z-10 w-full ${maxWidth} max-h-[88vh] overflow-y-auto rounded-t-3xl border border-emerald-950/10 bg-white px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl dark:border-slate-800 dark:bg-atlas-card sm:rounded-2xl sm:p-6`}
+            className={`relative z-10 w-full ${maxWidth} max-h-[88vh] overflow-y-auto rounded-t-3xl border border-sky-950/10 bg-white px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-3 shadow-2xl dark:border-slate-800 dark:bg-atlas-card sm:rounded-2xl sm:p-6`}
           >
             {/* Native Android Bottom Sheet Drag Handle on Mobile */}
             <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />

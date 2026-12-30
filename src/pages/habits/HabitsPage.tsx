@@ -139,9 +139,9 @@ export const HabitsPage: React.FC = () => {
                 <div className="flex items-center gap-3">
                   <button onClick={() => toggleHabitToday(h)}>
                     {doneToday ? (
-                      <CheckCircle2 className="h-6 w-6 text-emerald-500" />
+                      <CheckCircle2 className="h-6 w-6 text-sky-500" />
                     ) : (
-                      <Circle className="h-6 w-6 text-slate-400 hover:text-emerald-500" />
+                      <Circle className="h-6 w-6 text-slate-400 hover:text-sky-500" />
                     )}
                   </button>
                   <div>
@@ -163,7 +163,7 @@ export const HabitsPage: React.FC = () => {
                           title={d}
                           className={`h-7 w-7 rounded-lg text-[10px] font-bold transition ${
                             checked
-                              ? 'bg-emerald-500 text-white'
+                              ? 'bg-sky-500 text-white'
                               : 'border border-slate-200 text-slate-400 dark:border-slate-700'
                           }`}
                         >

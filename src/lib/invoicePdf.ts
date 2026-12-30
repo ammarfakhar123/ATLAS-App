@@ -35,23 +35,23 @@ export function downloadInvoicePDF(invoice: Invoice, currency = 'PKR') {
   <meta charset="utf-8" />
   <title>Invoice ${invoice.invoice_number} - ${recipientTitle}</title>
   <style>
-    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; color: #0b1f16; margin: 0; padding: 36px; background: #fff; }
-    .container { max-width: 760px; margin: 0 auto; border: 1px solid #d1fae5; border-radius: 16px; padding: 36px; position: relative; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0fa958; padding-bottom: 20px; }
-    .inv-title { font-size: 28px; font-weight: 800; letter-spacing: 2px; color: #046a38; margin: 0; }
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; color: #0B192C; margin: 0; padding: 36px; background: #fff; }
+    .container { max-width: 760px; margin: 0 auto; border: 1px solid #E0F2FE; border-radius: 16px; padding: 36px; position: relative; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #2596FF; padding-bottom: 20px; }
+    .inv-title { font-size: 28px; font-weight: 800; letter-spacing: 2px; color: #0284C7; margin: 0; }
     .badge { display: inline-block; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
-    .badge-paid { background: #dcfce7; color: #046a38; border: 1.5px solid #0fa958; }
+    .badge-paid { background: #dcfce7; color: #0284C7; border: 1.5px solid #2596FF; }
     .badge-unpaid { background: #fef3c7; color: #92400e; border: 1.5px solid #f59e0b; }
     .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 24px 0; }
-    .box { background: #f6fbf8; border: 1px solid #d1fae5; border-radius: 12px; padding: 16px; }
+    .box { background: #F4F9FF; border: 1px solid #E0F2FE; border-radius: 12px; padding: 16px; }
     .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #475569; font-weight: 700; margin-bottom: 6px; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
-    th { text-align: left; padding: 10px; background: #046a38; color: #fff; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+    th { text-align: left; padding: 10px; background: #0284C7; color: #fff; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
     th:last-child { text-align: right; }
     .total-row { display: flex; justify-content: flex-end; margin-top: 20px; }
-    .total-box { background: #046a38; color: #fff; padding: 14px 24px; border-radius: 12px; text-align: right; min-width: 220px; }
-    .payment-box { margin-top: 28px; background: #f0fdf4; border: 1.5px solid #0fa958; border-radius: 12px; padding: 18px; }
-    .paid-stamp { position: absolute; top: 120px; right: 48px; border: 4px solid #0fa958; color: #0fa958; font-size: 32px; font-weight: 900; padding: 6px 20px; border-radius: 12px; transform: rotate(-12deg); opacity: 0.28; letter-spacing: 4px; pointer-events: none; }
+    .total-box { background: #0284C7; color: #fff; padding: 14px 24px; border-radius: 12px; text-align: right; min-width: 220px; }
+    .payment-box { margin-top: 28px; background: #f0fdf4; border: 1.5px solid #2596FF; border-radius: 12px; padding: 18px; }
+    .paid-stamp { position: absolute; top: 120px; right: 48px; border: 4px solid #2596FF; color: #2596FF; font-size: 32px; font-weight: 900; padding: 6px 20px; border-radius: 12px; transform: rotate(-12deg); opacity: 0.28; letter-spacing: 4px; pointer-events: none; }
     @media print { body { padding: 0; } .container { border: none; } }
   </style>
 </head>
@@ -67,7 +67,7 @@ export function downloadInvoicePDF(invoice: Invoice, currency = 'PKR') {
         <span class="badge ${isPaid ? 'badge-paid' : 'badge-unpaid'}">${isPaid ? 'PAID INVOICE' : 'PAYMENT PENDING'}</span>
         <p style="margin:8px 0 0;font-size:12px;color:#64748b;">Date: ${new Date(invoice.created_at).toLocaleDateString()}</p>
         ${invoice.due_date ? `<p style="margin:2px 0 0;font-size:12px;color:#b45309;font-weight:600;">Due Date: ${invoice.due_date}</p>` : ''}
-        ${invoice.paid_at ? `<p style="margin:2px 0 0;font-size:12px;color:#046a38;font-weight:600;">Paid On: ${new Date(invoice.paid_at).toLocaleDateString()}</p>` : ''}
+        ${invoice.paid_at ? `<p style="margin:2px 0 0;font-size:12px;color:#0284C7;font-weight:600;">Paid On: ${new Date(invoice.paid_at).toLocaleDateString()}</p>` : ''}
       </div>
     </div>
 
@@ -108,7 +108,7 @@ export function downloadInvoicePDF(invoice: Invoice, currency = 'PKR') {
     </div>
 
     <div class="payment-box">
-      <div class="label" style="color:#046a38;">Payment Details</div>
+      <div class="label" style="color:#0284C7;">Payment Details</div>
       <div style="font-size:14px;line-height:1.8;">
         <div><strong>Account Holder:</strong> ${PAYMENT_ACCOUNT.accountTitle}</div>
         <div><strong>Account Type:</strong> ${PAYMENT_ACCOUNT.bankName}</div>

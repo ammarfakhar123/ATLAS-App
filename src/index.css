@@ -13,8 +13,8 @@
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
     overscroll-behavior-y: none;
     touch-action: manipulation;
-    background-image: radial-gradient(circle at top right, rgba(132, 225, 72, 0.12), transparent 42%),
-      radial-gradient(circle at bottom left, rgba(15, 169, 88, 0.09), transparent 45%);
+    background-image: radial-gradient(circle at top right, rgba(125, 211, 252, 0.18), transparent 44%),
+      radial-gradient(circle at bottom left, rgba(37, 150, 255, 0.1), transparent 46%);
     background-attachment: fixed;
   }
 
@@ -40,8 +40,8 @@
   }
 
   .dark body {
-    background-image: radial-gradient(circle at top right, rgba(132, 225, 72, 0.08), transparent 40%),
-      radial-gradient(circle at bottom left, rgba(15, 169, 88, 0.1), transparent 45%);
+    background-image: radial-gradient(circle at top right, rgba(56, 189, 248, 0.12), transparent 42%),
+      radial-gradient(circle at bottom left, rgba(37, 150, 255, 0.12), transparent 45%);
   }
 
   ::-webkit-scrollbar {
@@ -52,34 +52,34 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(15, 169, 88, 0.28);
+    background: rgba(37, 150, 255, 0.3);
     border-radius: 9999px;
   }
 }
 
 @layer components {
   .atlas-card {
-    @apply rounded-3xl border border-emerald-950/[0.07] bg-white/95 shadow-[0_2px_12px_rgba(4,106,56,0.05)] backdrop-blur-sm transition-all duration-200 dark:border-emerald-900/60 dark:bg-atlas-card/90 md:rounded-2xl;
+    @apply rounded-3xl border border-sky-950/[0.08] bg-white/95 shadow-[0_2px_14px_rgba(37,150,255,0.06)] backdrop-blur-sm transition-all duration-200 dark:border-sky-900/50 dark:bg-atlas-card/90 md:rounded-2xl;
   }
 
   .atlas-card-hover {
-    @apply atlas-card hover:border-emerald-500/45 hover:shadow-glow;
+    @apply atlas-card hover:border-sky-400/50 hover:shadow-glow;
   }
 
   .atlas-input {
-    @apply w-full rounded-2xl border border-emerald-950/15 bg-white px-4 py-3 text-sm text-[#0B1F16] placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-500/25 dark:border-emerald-800/70 dark:bg-atlas-secondary dark:text-atlas-text dark:placeholder:text-slate-500 md:rounded-xl md:py-2.5;
+    @apply w-full rounded-2xl border border-sky-950/15 bg-white px-4 py-3 text-sm text-[#0B192C] placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-400/25 dark:border-sky-800/70 dark:bg-atlas-secondary dark:text-atlas-text dark:placeholder:text-slate-500 md:rounded-xl md:py-2.5;
   }
 
   .atlas-btn-primary {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#046A38] via-[#0FA958] to-[#65D33F] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 hover:shadow-glow active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:min-h-0 md:rounded-xl;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0284C7] via-[#2596FF] to-[#56C2FF] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 hover:shadow-glow active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:min-h-0 md:rounded-xl;
   }
 
   .atlas-btn-emerald {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#046A38] via-[#0FA958] to-[#84E148] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 hover:shadow-glow-emerald active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:min-h-0 md:rounded-xl;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0284C7] via-[#2596FF] to-[#7DD3FC] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:brightness-105 hover:shadow-glow-emerald active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 md:min-h-0 md:rounded-xl;
   }
 
   .atlas-btn-secondary {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-emerald-950/15 bg-white px-4 py-2.5 text-sm font-medium text-[#0B1F16] transition-all hover:border-emerald-500/40 hover:bg-emerald-50/70 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-800/70 dark:bg-atlas-secondary dark:text-emerald-50 dark:hover:bg-emerald-950/70 md:min-h-0 md:rounded-xl;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-sky-950/15 bg-white px-4 py-2.5 text-sm font-medium text-[#0B192C] transition-all hover:border-sky-400/50 hover:bg-sky-50/70 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 dark:border-sky-800/70 dark:bg-atlas-secondary dark:text-sky-50 dark:hover:bg-sky-950/70 md:min-h-0 md:rounded-xl;
   }
 
   .atlas-btn-danger {

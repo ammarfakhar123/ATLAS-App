@@ -9,10 +9,10 @@ const config: CapacitorConfig = {
     iosScheme: 'capacitor',
   },
   android: {
-    backgroundColor: '#F6FBF8',
+    backgroundColor: '#F4F9FF',
   },
   ios: {
-    backgroundColor: '#F6FBF8',
+    backgroundColor: '#F4F9FF',
     contentInset: 'automatic',
   },
 };
