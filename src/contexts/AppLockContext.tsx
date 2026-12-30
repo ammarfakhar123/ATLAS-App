@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 
 const LOCK_HASH_KEY = 'atlas-app-lock-hash';
 const LOCK_ENABLED_KEY = 'atlas-app-lock-enabled';
+const UNLOCKED_SESSION_KEY = 'atlas-app-unlocked-session';
 
 async function hashSecret(secret: string): Promise<string> {
   const data = new TextEncoder().encode(`atlas-lock::${secret}`);
@@ -24,28 +25,18 @@ const AppLockContext = createContext<AppLockContextValue | undefined>(undefined)
 
 export const AppLockProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [lockEnabled, setLockEnabled] = useState<boolean>(() => localStorage.getItem(LOCK_ENABLED_KEY) === 'true');
-  const [isLocked, setIsLocked] = useState<boolean>(() => localStorage.getItem(LOCK_ENABLED_KEY) === 'true');
-
-  // Re-lock automatically if app is hidden for > 2 minutes on mobile/desktop
-  useEffect(() => {
-    if (!lockEnabled) return;
-    let hiddenAt: number | null = null;
-    const onVis = () => {
-      if (document.hidden) {
-        hiddenAt = Date.now();
-      } else if (hiddenAt && Date.now() - hiddenAt > 120000) {
-        setIsLocked(true);
-        hiddenAt = null;
-      }
-    };
-    document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
-  }, [lockEnabled]);
+  // Lock ONLY on fresh app launch (after closing & reopening the app) — never while open/minimized
+  const [isLocked, setIsLocked] = useState<boolean>(() => {
+    const enabled = localStorage.getItem(LOCK_ENABLED_KEY) === 'true';
+    if (!enabled) return false;
+    return sessionStorage.getItem(UNLOCKED_SESSION_KEY) !== 'true';
+  });
 
   const setAppLock = async (pinOrPassword: string) => {
     const hashed = await hashSecret(pinOrPassword.trim());
     localStorage.setItem(LOCK_HASH_KEY, hashed);
     localStorage.setItem(LOCK_ENABLED_KEY, 'true');
+    sessionStorage.setItem(UNLOCKED_SESSION_KEY, 'true');
     setLockEnabled(true);
     setIsLocked(false);
   };
@@ -53,11 +44,13 @@ export const AppLockProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const unlock = async (pinOrPassword: string): Promise<boolean> => {
     const stored = localStorage.getItem(LOCK_HASH_KEY);
     if (!stored) {
+      sessionStorage.setItem(UNLOCKED_SESSION_KEY, 'true');
       setIsLocked(false);
       return true;
     }
     const hashed = await hashSecret(pinOrPassword.trim());
     if (hashed === stored) {
+      sessionStorage.setItem(UNLOCKED_SESSION_KEY, 'true');
       setIsLocked(false);
       return true;
     }
@@ -69,13 +62,17 @@ export const AppLockProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!ok) return false;
     localStorage.removeItem(LOCK_HASH_KEY);
     localStorage.setItem(LOCK_ENABLED_KEY, 'false');
+    sessionStorage.removeItem(UNLOCKED_SESSION_KEY);
     setLockEnabled(false);
     setIsLocked(false);
     return true;
   };
 
   const lockNow = () => {
-    if (lockEnabled) setIsLocked(true);
+    if (lockEnabled) {
+      sessionStorage.removeItem(UNLOCKED_SESSION_KEY);
+      setIsLocked(true);
+    }
   };
 
   return (

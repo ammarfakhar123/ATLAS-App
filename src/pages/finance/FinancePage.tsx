@@ -14,6 +14,7 @@ import {
   Calendar,
   ArrowDownLeft,
   ArrowUpRight,
+  Pencil,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -93,6 +94,7 @@ export const FinancePage: React.FC = () => {
   // Modals
   const [txModal, setTxModal] = useState(false);
   const [recModal, setRecModal] = useState(false);
+  const [editingRec, setEditingRec] = useState<Receivable | null>(null);
   const [savingsModal, setSavingsModal] = useState(false);
   const [budgetModal, setBudgetModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null);
@@ -291,6 +293,26 @@ export const FinancePage: React.FC = () => {
     success(`Added ${formatCurrency(numeric, currency)} to your separate Savings!`);
   };
 
+  const openAddReceivable = () => {
+    setEditingRec(null);
+    setRecPerson('');
+    setRecAmount('');
+    setRecDueDate(getTodayISO());
+    setRecDirection('receive');
+    setRecNote('');
+    setRecModal(true);
+  };
+
+  const openEditReceivable = (r: Receivable) => {
+    setEditingRec(r);
+    setRecPerson(r.person_name);
+    setRecAmount(String(r.amount));
+    setRecDueDate(r.due_date);
+    setRecDirection(r.direction === 'pay' ? 'pay' : 'receive');
+    setRecNote(r.note || '');
+    setRecModal(true);
+  };
+
   const handleSaveReceivable = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
@@ -299,6 +321,44 @@ export const FinancePage: React.FC = () => {
       showError('Enter person name and a valid amount.');
       return;
     }
+
+    if (editingRec) {
+      const updatedRec: Receivable = {
+        ...editingRec,
+        person_name: recPerson.trim(),
+        amount: numeric,
+        due_date: recDueDate,
+        direction: recDirection,
+        note: recNote.trim(),
+      };
+      const nextList = receivables
+        .map((r) => (r.id === editingRec.id ? updatedRec : r))
+        .sort((a, b) => a.due_date.localeCompare(b.due_date));
+      setReceivables(nextList);
+      writeCache(recCacheKey, nextList);
+      setEditingRec(null);
+      setRecPerson('');
+      setRecAmount('');
+      setRecNote('');
+      setRecModal(false);
+
+      const { synced } = await mutateWithOfflineSync({
+        table: 'receivables',
+        action: 'update',
+        match: { id: editingRec.id },
+        payload: {
+          person_name: updatedRec.person_name,
+          amount: updatedRec.amount,
+          due_date: updatedRec.due_date,
+          direction: updatedRec.direction,
+          note: updatedRec.note,
+        },
+      });
+      if (synced) success(`Updated due for ${updatedRec.person_name}!`);
+      else info('Updated locally — will sync automatically.');
+      return;
+    }
+
     const id = crypto.randomUUID();
     const newRec: Receivable = {
       id,
@@ -532,7 +592,7 @@ export const FinancePage: React.FC = () => {
             </button>
           ) : (
             <>
-              <button onClick={() => setRecModal(true)} className="atlas-btn-secondary">
+              <button onClick={openAddReceivable} className="atlas-btn-secondary">
                 <Users className="h-4 w-4 text-sky-600" /> + Lene / Dene Hain
               </button>
               <button onClick={() => setBudgetModal(true)} className="atlas-btn-secondary">
@@ -649,7 +709,7 @@ export const FinancePage: React.FC = () => {
                 <h3 className="flex items-center gap-2 text-sm font-bold">
                   <Users className="h-4 w-4 text-sky-600" /> This Cycle Dues ({formatCurrency(totalCurrentCycleDues, currency)})
                 </h3>
-                <button onClick={() => setRecModal(true)} className="text-xs font-semibold text-sky-600 hover:underline">
+                <button onClick={openAddReceivable} className="text-xs font-semibold text-sky-600 hover:underline">
                   + Add
                 </button>
               </div>
@@ -679,10 +739,17 @@ export const FinancePage: React.FC = () => {
                           Due: {r.due_date} {r.note && `• ${r.note}`}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <span className={`text-sm font-bold ${r.direction === 'pay' ? 'text-rose-500' : 'text-sky-600'}`}>
                           {formatCurrency(Number(r.amount), currency)}
                         </span>
+                        <button
+                          onClick={() => openEditReceivable(r)}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-sky-500/15 hover:text-sky-600"
+                          title="Edit Due"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
                         <button
                           onClick={() => markReceivableReceived(r)}
                           className="rounded-lg bg-sky-500/15 p-1.5 text-sky-600 hover:bg-sky-500 hover:text-white"
@@ -690,7 +757,7 @@ export const FinancePage: React.FC = () => {
                         >
                           <CheckCircle2 className="h-4 w-4" />
                         </button>
-                        <button onClick={() => setDeleteRecTarget(r)} className="rounded-lg p-1.5 text-slate-400 hover:text-rose-500">
+                        <button onClick={() => setDeleteRecTarget(r)} className="rounded-lg p-1.5 text-slate-400 hover:text-rose-500" title="Delete Due">
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
@@ -729,17 +796,25 @@ export const FinancePage: React.FC = () => {
                             From {dueMonthLabel} ({r.due_date}) • {r.direction === 'pay' ? 'Dene Hain' : 'Lene Hain'}
                           </p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
                           <span className="text-sm font-bold text-amber-700 dark:text-amber-300">
                             {formatCurrency(Number(r.amount), currency)}
                           </span>
                           <button
+                            onClick={() => openEditReceivable(r)}
+                            className="rounded-lg p-1.5 text-slate-400 hover:bg-sky-500/15 hover:text-sky-600"
+                            title="Edit Due"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
                             onClick={() => markReceivableReceived(r)}
                             className="rounded-lg bg-sky-500/15 p-1.5 text-sky-600 hover:bg-sky-500 hover:text-white"
+                            title="Mark Settled"
                           >
                             <CheckCircle2 className="h-4 w-4" />
                           </button>
-                          <button onClick={() => setDeleteRecTarget(r)} className="rounded-lg p-1.5 text-slate-400 hover:text-rose-500">
+                          <button onClick={() => setDeleteRecTarget(r)} className="rounded-lg p-1.5 text-slate-400 hover:text-rose-500" title="Delete Due">
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
@@ -990,11 +1065,14 @@ export const FinancePage: React.FC = () => {
         </form>
       </Modal>
 
-      {/* Add Receivable / Payable Modal */}
+      {/* Add / Edit Receivable / Payable Modal */}
       <Modal
         open={recModal}
-        onClose={() => setRecModal(false)}
-        title="Add Due / Loan (Lene ya Dene Hain)"
+        onClose={() => {
+          setRecModal(false);
+          setEditingRec(null);
+        }}
+        title={editingRec ? 'Edit Due / Loan (Lene ya Dene Hain)' : 'Add Due / Loan (Lene ya Dene Hain)'}
         subtitle="ATLAS will automatically send you a smart notification 1 day before the due date."
       >
         <form onSubmit={handleSaveReceivable} className="space-y-4">
@@ -1037,8 +1115,19 @@ export const FinancePage: React.FC = () => {
             <input value={recNote} onChange={(e) => setRecNote(e.target.value)} className="atlas-input" placeholder="Project payment / Loan" />
           </div>
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={() => setRecModal(false)} className="atlas-btn-secondary">Cancel</button>
-            <button type="submit" className="atlas-btn-primary">Save</button>
+            <button
+              type="button"
+              onClick={() => {
+                setRecModal(false);
+                setEditingRec(null);
+              }}
+              className="atlas-btn-secondary"
+            >
+              Cancel
+            </button>
+            <button type="submit" className="atlas-btn-primary">
+              {editingRec ? 'Update' : 'Save'}
+            </button>
           </div>
         </form>
       </Modal>
