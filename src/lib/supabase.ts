@@ -22,6 +22,7 @@ export const supabase = createClient(
       autoRefreshToken: true,
       detectSessionInUrl: true,
       storageKey: 'atlas-auth-session',
+      storage: typeof window !== 'undefined' ? window.localStorage : undefined,
     },
   }
 );

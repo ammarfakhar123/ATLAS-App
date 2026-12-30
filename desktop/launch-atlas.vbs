@@ -28,20 +28,23 @@ If Not isRunning Then
   Next
 End If
 
-' Open ATLAS as a standalone native Desktop App window (no tabs / no address bar)
+' Open ATLAS as a standalone native Desktop App window with its own dedicated persistent login profile
+LocalAppData = WshShell.ExpandEnvironmentStrings("%LOCALAPPDATA%")
+ProfileDir = LocalAppData & "\ATLAS-Desktop-Profile"
+
 EdgePath1 = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 EdgePath2 = "C:\Program Files\Microsoft\Edge\Application\msedge.exe"
 ChromePath1 = "C:\Program Files\Google\Chrome\Application\chrome.exe"
 ChromePath2 = "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"
 
 If FSO.FileExists(ChromePath1) Then
-  WshShell.Run """" & ChromePath1 & """ --app=http://localhost:5173 --window-size=1280,820", 1, False
+  WshShell.Run """" & ChromePath1 & """ --user-data-dir=""" & ProfileDir & """ --app=http://localhost:5173 --window-size=1280,820", 1, False
 ElseIf FSO.FileExists(EdgePath1) Then
-  WshShell.Run """" & EdgePath1 & """ --app=http://localhost:5173 --window-size=1280,820", 1, False
+  WshShell.Run """" & EdgePath1 & """ --user-data-dir=""" & ProfileDir & """ --app=http://localhost:5173 --window-size=1280,820", 1, False
 ElseIf FSO.FileExists(EdgePath2) Then
-  WshShell.Run """" & EdgePath2 & """ --app=http://localhost:5173 --window-size=1280,820", 1, False
+  WshShell.Run """" & EdgePath2 & """ --user-data-dir=""" & ProfileDir & """ --app=http://localhost:5173 --window-size=1280,820", 1, False
 ElseIf FSO.FileExists(ChromePath2) Then
-  WshShell.Run """" & ChromePath2 & """ --app=http://localhost:5173 --window-size=1280,820", 1, False
+  WshShell.Run """" & ChromePath2 & """ --user-data-dir=""" & ProfileDir & """ --app=http://localhost:5173 --window-size=1280,820", 1, False
 Else
   WshShell.Run "http://localhost:5173", 1, False
 End If
