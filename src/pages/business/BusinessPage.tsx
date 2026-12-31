@@ -885,6 +885,45 @@ export const BusinessPage: React.FC = () => {
     success(`Shifted ${formatCurrency(numeric, currency)} to your Personal Account!`);
   };
 
+  // Clear Available Business Balance to 0 without transferring to Personal Finance
+  const handleClearBalanceToZero = async () => {
+    if (!user) return;
+    const numeric = Number(shiftAmount) || availableBusinessBalance;
+    if (!numeric || numeric <= 0) return;
+    const today = getTodayISO();
+    const nowISO = new Date().toISOString();
+    const bizId = crypto.randomUUID();
+    const clearEntry: BusinessExpense = {
+      id: bizId,
+      user_id: user.id,
+      expense_date: today,
+      category: 'Other',
+      title: shiftNote.trim() || 'Balance Cleared to 0',
+      amount: numeric,
+      notes: 'Cleared Available Business Balance to 0',
+      created_at: nowISO,
+    };
+    const nextBiz = [clearEntry, ...bizExpenses];
+    setBizExpenses(nextBiz);
+    writeCache(bizExpCacheKey, nextBiz);
+    setShiftModalOpen(false);
+    setShiftAmount('');
+    await mutateWithOfflineSync({
+      table: 'business_expenses',
+      action: 'insert',
+      payload: {
+        id: bizId,
+        user_id: user.id,
+        expense_date: today,
+        category: clearEntry.category,
+        title: clearEntry.title,
+        amount: numeric,
+        notes: clearEntry.notes,
+      },
+    });
+    success('Available Business Balance set to PKR 0!');
+  };
+
   const confirmDeleteClient = async () => {
     if (!deleteTarget) return;
     const next = clients.filter((c) => c.id !== deleteTarget.id);
@@ -957,19 +996,45 @@ export const BusinessPage: React.FC = () => {
     ? bizExpenses.filter((e) => e.expense_date >= rangeStartISO)
     : bizExpenses;
 
-  const totalRevenue = rangeStartISO
-    ? filteredInvoicesByRange
-        .filter((inv) => inv.status === 'paid')
-        .reduce((s, inv) => s + Number(inv.total_amount), 0) +
-      clients
-        .filter(
-          (c) =>
-            Number(c.amount_paid) > 0 &&
-            (c.updated_at || c.created_at).slice(0, 10) >= rangeStartISO &&
-            !invoices.some((inv) => inv.client_id === c.id && inv.status === 'paid')
-        )
-        .reduce((s, c) => s + Number(c.amount_paid), 0)
-    : clients.reduce((s, c) => s + Number(c.amount_paid), 0);
+  // Single source of truth for RECEIVED Business In (never counts unpaid/pending & never double-counts)
+  const hasPaidInvoiceForClient = (c: Client) =>
+    invoices.some(
+      (inv) =>
+        inv.status === 'paid' &&
+        (inv.client_id === c.id ||
+          (inv.client_name && inv.client_name.trim().toLowerCase() === c.name.trim().toLowerCase()))
+    );
+
+  const receivedRevenueEntries = [
+    ...filteredInvoicesByRange
+      .filter((inv) => inv.status === 'paid' && Number(inv.total_amount) > 0)
+      .map((inv) => ({
+        id: `inv-${inv.id}`,
+        date: (inv.paid_at || inv.created_at).slice(0, 10),
+        title: `${inv.client_business || inv.client_name} (${inv.invoice_number})`,
+        category: formatInvoiceMonthLabel(inv.invoice_month),
+        amount: Number(inv.total_amount),
+        flow: 'in' as const,
+      })),
+    ...clients
+      .filter(
+        (c) =>
+          (c.payment_status === 'paid' || c.payment_status === 'partial') &&
+          Number(c.amount_paid) > 0 &&
+          !hasPaidInvoiceForClient(c) &&
+          (!rangeStartISO || (c.updated_at || c.created_at).slice(0, 10) >= rangeStartISO)
+      )
+      .map((c) => ({
+        id: `cli-${c.id}`,
+        date: (c.updated_at || c.created_at).slice(0, 10),
+        title: c.company ? `${c.company} (${c.name})` : c.name,
+        category: c.services || 'Client Payment',
+        amount: Number(c.amount_paid),
+        flow: 'in' as const,
+      })),
+  ];
+
+  const totalRevenue = receivedRevenueEntries.reduce((s, r) => s + r.amount, 0);
 
   const totalOperatingExpenses = filteredBizExpensesByRange
     .filter((e) => e.category !== 'Transfer to Personal' && parseBizExpenseMeta(e.notes).payStatus === 'paid')
@@ -1562,34 +1627,9 @@ export const BusinessPage: React.FC = () => {
         maxWidth="max-w-2xl"
       >
         {(() => {
-          const inEntries = [
-            ...invoices
-              .filter((inv) => inv.status === 'paid' && Number(inv.total_amount) > 0)
-              .map((inv) => ({
-                id: `inv-${inv.id}`,
-                date: (inv.paid_at || inv.created_at).slice(0, 10),
-                title: `${inv.client_business || inv.client_name} (${inv.invoice_number})`,
-                category: formatInvoiceMonthLabel(inv.invoice_month),
-                amount: Number(inv.total_amount),
-                flow: 'in' as const,
-              })),
-            ...clients
-              .filter(
-                (c) =>
-                  Number(c.amount_paid) > 0 &&
-                  !invoices.some((inv) => inv.client_id === c.id && inv.status === 'paid')
-              )
-              .map((c) => ({
-                id: `cli-${c.id}`,
-                date: c.updated_at.slice(0, 10),
-                title: c.company ? `${c.company} (${c.name})` : c.name,
-                category: c.services || 'Client Payment',
-                amount: Number(c.amount_paid),
-                flow: 'in' as const,
-              })),
-          ];
+          const inEntries = receivedRevenueEntries;
 
-          const outEntries = bizExpenses
+          const outEntries = filteredBizExpensesByRange
             .filter((e) => e.category === 'Transfer to Personal' || parseBizExpenseMeta(e.notes).payStatus === 'paid')
             .map((e) => ({
               id: `exp-${e.id}`,
@@ -1868,8 +1908,15 @@ export const BusinessPage: React.FC = () => {
             <label className="mb-1 block text-xs font-medium">Transfer Note</label>
             <input value={shiftNote} onChange={(e) => setShiftNote(e.target.value)} className="atlas-input" />
           </div>
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-2">
             <button type="button" onClick={() => setShiftModalOpen(false)} className="atlas-btn-secondary">Cancel</button>
+            <button
+              type="button"
+              onClick={handleClearBalanceToZero}
+              className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-700 transition hover:bg-amber-500 hover:text-white dark:text-amber-300"
+            >
+              Clear to 0 Only
+            </button>
             <button type="submit" className="atlas-btn-primary">
               <ArrowRightLeft className="h-4 w-4" /> Shift to Personal
             </button>
