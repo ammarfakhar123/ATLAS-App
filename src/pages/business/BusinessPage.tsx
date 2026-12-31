@@ -66,6 +66,7 @@ export const BusinessPage: React.FC = () => {
   const [editingBizExp, setEditingBizExp] = useState<BusinessExpense | null>(null);
   const [shiftModalOpen, setShiftModalOpen] = useState(false);
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
+  const [summaryFlowFilter, setSummaryFlowFilter] = useState<'all' | 'in' | 'out'>('all');
   const [bizExpTitle, setBizExpTitle] = useState('');
   const [bizExpCategory, setBizExpCategory] = useState<BusinessExpense['category']>('Tools & Software');
   const [bizExpFrequency, setBizExpFrequency] = useState<'one_time' | 'monthly'>('one_time');
@@ -1013,7 +1014,13 @@ export const BusinessPage: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => setSummaryModalOpen(true)} className="atlas-btn-secondary">
+          <button
+            onClick={() => {
+              setSummaryFlowFilter('all');
+              setSummaryModalOpen(true);
+            }}
+            className="atlas-btn-secondary"
+          >
             <BarChart3 className="h-4 w-4 text-sky-600" /> Summary
           </button>
           <button onClick={openNewBizExpense} className="atlas-btn-secondary">
@@ -1084,16 +1091,38 @@ export const BusinessPage: React.FC = () => {
               {mask(formatCurrency(totalShiftedToPersonal, currency))}
             </p>
           </div>
-          <button
-            onClick={() => {
-              setShiftAmount(String(availableBusinessBalance));
-              setShiftModalOpen(true);
-            }}
-            disabled={availableBusinessBalance <= 0}
-            className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#0284C7] shadow-sm transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <ArrowRightLeft className="h-4 w-4" /> Shift to Personal Account
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSummaryFlowFilter('in');
+                setSummaryModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25"
+            >
+              ↓ Business In
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSummaryFlowFilter('out');
+                setSummaryModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/25"
+            >
+              ↑ Business Out
+            </button>
+            <button
+              onClick={() => {
+                setShiftAmount(String(availableBusinessBalance));
+                setShiftModalOpen(true);
+              }}
+              disabled={availableBusinessBalance <= 0}
+              className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#0284C7] shadow-sm transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <ArrowRightLeft className="h-4 w-4" /> Shift to Personal Account
+            </button>
+          </div>
         </div>
       </div>
 
@@ -1560,16 +1589,22 @@ export const BusinessPage: React.FC = () => {
               })),
           ];
 
-          const outEntries = bizExpenses.map((e) => ({
-            id: `exp-${e.id}`,
-            date: e.expense_date,
-            title: e.title,
-            category: e.category,
-            amount: Number(e.amount),
-            flow: 'out' as const,
-          }));
+          const outEntries = bizExpenses
+            .filter((e) => e.category === 'Transfer to Personal' || parseBizExpenseMeta(e.notes).payStatus === 'paid')
+            .map((e) => ({
+              id: `exp-${e.id}`,
+              date: e.expense_date,
+              title: e.title,
+              category: e.category,
+              amount: Number(e.amount),
+              flow: 'out' as const,
+            }));
 
           const combinedLedger = [...inEntries, ...outEntries].sort((a, b) => b.date.localeCompare(a.date));
+          const shownLedger =
+            summaryFlowFilter === 'all'
+              ? combinedLedger
+              : combinedLedger.filter((row) => row.flow === summaryFlowFilter);
 
           const categoryTotals: Record<string, number> = {};
           bizExpenses
@@ -1625,18 +1660,44 @@ export const BusinessPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Full Money In / Money Out Ledger */}
+              {/* Full Money In / Money Out Ledger (Current & Past) */}
               <div>
-                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Complete Ledger (Aaye &amp; Gaye)
-                </p>
-                {combinedLedger.length === 0 ? (
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                    {summaryFlowFilter === 'in'
+                      ? `Business In — Paise Kahan Se Aaye (${inEntries.length})`
+                      : summaryFlowFilter === 'out'
+                        ? `Business Out — Paise Kahan Gaye (${outEntries.length})`
+                        : `Complete History — Current & Past (${combinedLedger.length})`}
+                  </p>
+                  <div className="inline-flex rounded-xl border border-sky-950/10 bg-slate-50 p-1 dark:border-slate-800 dark:bg-atlas-secondary">
+                    {[
+                      { id: 'all' as const, label: 'All' },
+                      { id: 'in' as const, label: 'Business In' },
+                      { id: 'out' as const, label: 'Business Out' },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setSummaryFlowFilter(f.id)}
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                          summaryFlowFilter === f.id
+                            ? 'bg-sky-600 text-white shadow-sm'
+                            : 'text-slate-600 hover:text-sky-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {shownLedger.length === 0 ? (
                   <p className="rounded-xl bg-slate-50 py-6 text-center text-xs text-slate-500 dark:bg-atlas-secondary">
-                    No business payments or expenses recorded yet.
+                    No {summaryFlowFilter === 'in' ? 'Business In' : summaryFlowFilter === 'out' ? 'Business Out' : 'business'} entries recorded yet.
                   </p>
                 ) : (
                   <div className="max-h-72 divide-y divide-sky-950/10 overflow-y-auto rounded-xl border border-sky-950/10 px-3 dark:divide-slate-800 dark:border-slate-800">
-                    {combinedLedger.map((row) => (
+                    {shownLedger.map((row) => (
                       <div key={row.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
                         <div>
                           <p className="font-semibold">{row.title}</p>
@@ -1646,7 +1707,7 @@ export const BusinessPage: React.FC = () => {
                         </div>
                         <span
                           className={`shrink-0 font-bold ${
-                            row.flow === 'in' ? 'text-sky-600 dark:text-sky-400' : 'text-rose-500'
+                            row.flow === 'in' ? 'text-sky-600 dark:text-sky-400' : 'text-amber-600 dark:text-amber-400'
                           }`}
                         >
                           {row.flow === 'in' ? '+' : '-'}
