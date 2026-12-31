@@ -20,6 +20,8 @@ import {
   BarChart3,
   Eye,
   EyeOff,
+  Landmark,
+  Copy,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -60,7 +62,8 @@ export const BusinessPage: React.FC = () => {
   const [bizExpTitle, setBizExpTitle] = useState('');
   const [bizExpCategory, setBizExpCategory] = useState<BusinessExpense['category']>('Tools & Software');
   const [bizExpFrequency, setBizExpFrequency] = useState<'one_time' | 'monthly'>('one_time');
-  const [bizExpStatus, setBizExpStatus] = useState<'paid' | 'pending'>('paid');
+  const [bizExpStatus, setBizExpStatus] = useState<'paid' | 'pending'>('pending');
+  const [bizExpBank, setBizExpBank] = useState('');
   const [bizExpAmount, setBizExpAmount] = useState('');
   const [bizExpDate, setBizExpDate] = useState(getTodayISO());
   const [bizExpNotes, setBizExpNotes] = useState('');
@@ -69,15 +72,19 @@ export const BusinessPage: React.FC = () => {
 
   const parseBizExpenseMeta = (rawNotes?: string) => {
     let str = (rawNotes || '').trim();
-    const isMonthly = /^\[Monthly\]/i.test(str) || /\[Monthly\]/i.test(str);
+    const isMonthly = /\[Monthly\]/i.test(str);
     const isPending = /\[Pending\]/i.test(str);
+    const bankMatch = str.match(/\[Bank:\s*([^\]]+)\]/i);
+    const bankDetails = bankMatch ? bankMatch[1].trim() : '';
     str = str
       .replace(/\[Monthly\]\s*/gi, '')
       .replace(/\[Pending\]\s*/gi, '')
+      .replace(/\[Bank:\s*[^\]]+\]\s*/gi, '')
       .trim();
     return {
       frequency: isMonthly ? ('monthly' as const) : ('one_time' as const),
       payStatus: isPending ? ('pending' as const) : ('paid' as const),
+      bankDetails,
       cleanNotes: str,
     };
   };
@@ -85,15 +92,19 @@ export const BusinessPage: React.FC = () => {
   const encodeBizExpenseNotes = (
     freq: 'one_time' | 'monthly',
     payStatus: 'paid' | 'pending',
+    bankDetails: string,
     rawNotes: string
   ) => {
     const clean = rawNotes
       .replace(/\[Monthly\]\s*/gi, '')
       .replace(/\[Pending\]\s*/gi, '')
+      .replace(/\[Bank:\s*[^\]]+\]\s*/gi, '')
       .trim();
+    const cleanBank = bankDetails.replace(/[\[\]]/g, '').trim();
     const tags: string[] = [];
     if (freq === 'monthly') tags.push('[Monthly]');
     if (payStatus === 'pending') tags.push('[Pending]');
+    if (cleanBank) tags.push(`[Bank: ${cleanBank}]`);
     return [...tags, clean].filter(Boolean).join(' ');
   };
 
@@ -596,13 +607,14 @@ export const BusinessPage: React.FC = () => {
     success(`Invoice ${inv.invoice_number} marked PAID & added to Business Balance!`);
   };
 
-  // Business Expenses (Tools, Employees, Outsource) — supports One-Time, Monthly, Pending/Paid & Edit
+  // Business Expenses (Tools, Employees, Outsource) — supports One-Time, Monthly, Pending/Paid, Bank Details & Edit
   const openNewBizExpense = () => {
     setEditingBizExp(null);
     setBizExpTitle('');
     setBizExpCategory('Tools & Software');
     setBizExpFrequency('one_time');
-    setBizExpStatus('paid');
+    setBizExpStatus('pending');
+    setBizExpBank('');
     setBizExpAmount('');
     setBizExpDate(getTodayISO());
     setBizExpNotes('');
@@ -616,6 +628,7 @@ export const BusinessPage: React.FC = () => {
     setBizExpCategory(exp.category);
     setBizExpFrequency(meta.frequency);
     setBizExpStatus(meta.payStatus);
+    setBizExpBank(meta.bankDetails);
     setBizExpAmount(String(exp.amount));
     setBizExpDate(exp.expense_date);
     setBizExpNotes(meta.cleanNotes);
@@ -625,7 +638,7 @@ export const BusinessPage: React.FC = () => {
   const toggleBizExpensePaid = async (exp: BusinessExpense) => {
     const meta = parseBizExpenseMeta(exp.notes);
     const nextStatus = meta.payStatus === 'pending' ? 'paid' : 'pending';
-    const nextNotes = encodeBizExpenseNotes(meta.frequency, nextStatus, meta.cleanNotes);
+    const nextNotes = encodeBizExpenseNotes(meta.frequency, nextStatus, meta.bankDetails, meta.cleanNotes);
     const updated: BusinessExpense = { ...exp, notes: nextNotes };
     const next = bizExpenses.map((x) => (x.id === exp.id ? updated : x));
     setBizExpenses(next);
@@ -636,7 +649,16 @@ export const BusinessPage: React.FC = () => {
       match: { id: exp.id },
       payload: { notes: nextNotes },
     });
-    success(`${exp.title} marked as ${nextStatus === 'paid' ? 'PAID' : 'PENDING'}!`);
+    success(`${exp.title} marked as ${nextStatus === 'paid' ? 'PAID' : 'PENDING (Dene Hain)'}!`);
+  };
+
+  const copyBankDetails = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      success('Account details copied!');
+    } catch {
+      showError('Could not copy to clipboard.');
+    }
   };
 
   const handleSaveBizExpense = async (e: React.FormEvent) => {
@@ -647,7 +669,7 @@ export const BusinessPage: React.FC = () => {
       showError('Enter expense title and a valid amount.');
       return;
     }
-    const encodedNotes = encodeBizExpenseNotes(bizExpFrequency, bizExpStatus, bizExpNotes);
+    const encodedNotes = encodeBizExpenseNotes(bizExpFrequency, bizExpStatus, bizExpBank, bizExpNotes);
 
     if (editingBizExp) {
       const updated: BusinessExpense = {
@@ -722,7 +744,9 @@ export const BusinessPage: React.FC = () => {
 
   const logMonthlyExpenseAgain = async (exp: BusinessExpense) => {
     if (!user) return;
+    const meta = parseBizExpenseMeta(exp.notes);
     const id = crypto.randomUUID();
+    const nextNotes = encodeBizExpenseNotes('monthly', 'pending', meta.bankDetails, meta.cleanNotes);
     const record: BusinessExpense = {
       id,
       user_id: user.id,
@@ -730,7 +754,7 @@ export const BusinessPage: React.FC = () => {
       category: exp.category,
       title: exp.title,
       amount: Number(exp.amount),
-      notes: exp.notes,
+      notes: nextNotes,
       created_at: new Date().toISOString(),
     };
     const next = [record, ...bizExpenses];
@@ -749,7 +773,7 @@ export const BusinessPage: React.FC = () => {
         notes: record.notes,
       },
     });
-    success(`Logged monthly expense "${exp.title}" for today!`);
+    success(`Logged monthly expense "${exp.title}" as Pending (Dene Hain)!`);
   };
 
   const deleteBizExpense = async (id: string) => {
@@ -1398,13 +1422,27 @@ export const BusinessPage: React.FC = () => {
                               : 'bg-sky-500/15 text-sky-700 hover:bg-sky-600 hover:text-white dark:text-sky-300'
                           }`}
                         >
-                          {isPending ? 'Pending' : 'Paid ✓'}
+                          {isPending ? 'Pending (Dene Hain)' : 'Paid ✓'}
                         </button>
                       )}
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500">
                       {e.expense_date} {meta.cleanNotes && `• ${meta.cleanNotes}`}
                     </p>
+                    {meta.bankDetails && (
+                      <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-sky-500/20 bg-sky-50/70 px-2.5 py-1 text-[11px] font-medium text-sky-800 dark:border-sky-800/60 dark:bg-sky-950/40 dark:text-sky-300">
+                        <Landmark className="h-3 w-3 shrink-0" />
+                        <span>{meta.bankDetails}</span>
+                        <button
+                          type="button"
+                          onClick={() => copyBankDetails(meta.bankDetails)}
+                          className="ml-1 rounded p-0.5 text-sky-600 hover:bg-sky-200/60 dark:text-sky-400"
+                          title="Copy account details"
+                        >
+                          <Copy className="h-3 w-3" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={`text-sm font-bold ${isShift ? 'text-sky-600' : isPending ? 'text-amber-600' : 'text-rose-500'}`}>
@@ -1646,22 +1684,47 @@ export const BusinessPage: React.FC = () => {
               <input type="number" required min={1} value={bizExpAmount} onChange={(e) => setBizExpAmount(e.target.value)} className="atlas-input" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium">Payment Status</label>
-              <select
-                value={bizExpStatus}
-                onChange={(e) => setBizExpStatus(e.target.value as 'paid' | 'pending')}
-                className="atlas-input"
+          <div>
+            <label className="mb-1 block text-xs font-medium">Payment Status</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setBizExpStatus('pending')}
+                className={`rounded-xl py-2 text-xs font-semibold transition ${
+                  bizExpStatus === 'pending'
+                    ? 'bg-amber-500 text-white shadow-sm'
+                    : 'atlas-btn-secondary'
+                }`}
               >
-                <option value="paid">Paid ✓</option>
-                <option value="pending">Pending (Dene Hain)</option>
-              </select>
+                Pending (Dene Hain)
+              </button>
+              <button
+                type="button"
+                onClick={() => setBizExpStatus('paid')}
+                className={`rounded-xl py-2 text-xs font-semibold transition ${
+                  bizExpStatus === 'paid'
+                    ? 'bg-sky-600 text-white shadow-sm'
+                    : 'atlas-btn-secondary'
+                }`}
+              >
+                Paid ✓ (De Diye)
+              </button>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium">Notes (optional)</label>
-              <input value={bizExpNotes} onChange={(e) => setBizExpNotes(e.target.value)} className="atlas-input" />
-            </div>
+          </div>
+          <div>
+            <label className="mb-1 flex items-center gap-1.5 text-xs font-medium">
+              <Landmark className="h-3.5 w-3.5 text-sky-600" /> Bank / Account Details (optional)
+            </label>
+            <input
+              value={bizExpBank}
+              onChange={(e) => setBizExpBank(e.target.value)}
+              className="atlas-input"
+              placeholder="e.g. Meezan Bank / NayaPay / SadaPay — Account Title — Account No / IBAN"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium">Notes (optional)</label>
+            <input value={bizExpNotes} onChange={(e) => setBizExpNotes(e.target.value)} className="atlas-input" />
           </div>
           <div className="flex justify-end gap-3">
             <button
