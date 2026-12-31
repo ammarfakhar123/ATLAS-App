@@ -45,6 +45,8 @@ export const BusinessPage: React.FC = () => {
   const currency = preferences?.currency || 'PKR';
 
   const [tab, setTab] = useState<'clients' | 'invoices' | 'expenses'>('clients');
+  const [timeRange, setTimeRange] = useState<'all' | '1m' | '3m' | '6m' | '1y'>('all');
+  const [paymentFilter, setPaymentFilter] = useState<'all' | 'unpaid' | 'paid'>('all');
   const [clients, setClients] = useState<Client[]>(() => readCache<Client[]>(clientCacheKey, []));
   const [invoices, setInvoices] = useState<Invoice[]>(() => readCache<Invoice[]>(invoiceCacheKey, []));
   const [bizExpenses, setBizExpenses] = useState<BusinessExpense[]>(() => readCache<BusinessExpense[]>(bizExpCacheKey, []));
@@ -179,6 +181,15 @@ export const BusinessPage: React.FC = () => {
     if (!user) return;
     const id = editing?.id || crypto.randomUUID();
     const nowISO = new Date().toISOString();
+    const projVal = Number(projectValue) || 0;
+    const paidVal = Number(amountPaid) || 0;
+    // Automatically move to PAID status when full amount is paid
+    const autoPaymentStatus: Client['payment_status'] =
+      projVal > 0 && paidVal >= projVal
+        ? 'paid'
+        : paidVal > 0 && paidVal < projVal
+          ? 'partial'
+          : paymentStatus;
     const record: Client = {
       id,
       user_id: user.id,
@@ -188,9 +199,9 @@ export const BusinessPage: React.FC = () => {
       phone: phone.trim(),
       services: services.trim(),
       billing_type: billingType,
-      project_value: Number(projectValue) || 0,
-      amount_paid: Number(amountPaid) || 0,
-      payment_status: paymentStatus,
+      project_value: projVal,
+      amount_paid: paidVal,
+      payment_status: autoPaymentStatus,
       status,
       follow_up_date: followUpDate || null,
       notes: notes.trim(),
@@ -760,15 +771,98 @@ export const BusinessPage: React.FC = () => {
     setDeleteInvoiceTarget(null);
   };
 
-  const totalRevenue = clients.reduce((s, c) => s + Number(c.amount_paid), 0);
-  const totalOperatingExpenses = bizExpenses
+  const markOneTimePaid = async (c: Client) => {
+    if (!user) return;
+    const fullVal = Number(c.project_value) || Number(c.amount_paid);
+    const nowISO = new Date().toISOString();
+    const updated: Client = {
+      ...c,
+      amount_paid: fullVal,
+      payment_status: 'paid',
+      updated_at: nowISO,
+    };
+    const next = clients.map((x) => (x.id === c.id ? updated : x));
+    setClients(next);
+    writeCache(clientCacheKey, next);
+    await mutateWithOfflineSync({
+      table: 'clients',
+      action: 'update',
+      payload: { amount_paid: fullVal, payment_status: 'paid', updated_at: nowISO },
+      match: { id: c.id },
+    });
+    success(`${c.name} marked as PAID!`);
+  };
+
+  // Time range cutoff helper (default: All Time)
+  const rangeStartISO = (() => {
+    if (timeRange === 'all') return null;
+    const d = new Date();
+    if (timeRange === '1m') d.setMonth(d.getMonth() - 1);
+    else if (timeRange === '3m') d.setMonth(d.getMonth() - 3);
+    else if (timeRange === '6m') d.setMonth(d.getMonth() - 6);
+    else if (timeRange === '1y') d.setFullYear(d.getFullYear() - 1);
+    return d.toISOString().slice(0, 10);
+  })();
+
+  const rangeLabel =
+    timeRange === 'all'
+      ? 'All Time'
+      : timeRange === '1m'
+        ? 'Last 1 Month'
+        : timeRange === '3m'
+          ? 'Last 3 Months'
+          : timeRange === '6m'
+            ? 'Last 6 Months'
+            : 'Last 1 Year';
+
+  const filteredInvoicesByRange = rangeStartISO
+    ? invoices.filter((inv) => (inv.paid_at || inv.created_at).slice(0, 10) >= rangeStartISO)
+    : invoices;
+
+  const filteredBizExpensesByRange = rangeStartISO
+    ? bizExpenses.filter((e) => e.expense_date >= rangeStartISO)
+    : bizExpenses;
+
+  const totalRevenue = rangeStartISO
+    ? filteredInvoicesByRange
+        .filter((inv) => inv.status === 'paid')
+        .reduce((s, inv) => s + Number(inv.total_amount), 0) +
+      clients
+        .filter(
+          (c) =>
+            Number(c.amount_paid) > 0 &&
+            (c.updated_at || c.created_at).slice(0, 10) >= rangeStartISO &&
+            !invoices.some((inv) => inv.client_id === c.id && inv.status === 'paid')
+        )
+        .reduce((s, c) => s + Number(c.amount_paid), 0)
+    : clients.reduce((s, c) => s + Number(c.amount_paid), 0);
+
+  const totalOperatingExpenses = filteredBizExpensesByRange
     .filter((e) => e.category !== 'Transfer to Personal')
     .reduce((s, e) => s + Number(e.amount), 0);
-  const totalShiftedToPersonal = bizExpenses
+  const totalShiftedToPersonal = filteredBizExpensesByRange
     .filter((e) => e.category === 'Transfer to Personal')
     .reduce((s, e) => s + Number(e.amount), 0);
   const availableBusinessBalance = Math.max(0, totalRevenue - totalOperatingExpenses - totalShiftedToPersonal);
   const monthlyClientsCount = clients.filter((c) => c.billing_type === 'monthly' && c.status === 'active').length;
+
+  const isClientCurrentlyPaid = (c: Client) => {
+    if (c.billing_type === 'monthly') {
+      return isClientPaidForMonth(c.id, getBillMonth(c.id));
+    }
+    return c.payment_status === 'paid' || (Number(c.project_value) > 0 && Number(c.amount_paid) >= Number(c.project_value));
+  };
+
+  const visibleClients = clients.filter((c) => {
+    if (paymentFilter === 'all') return true;
+    const paid = isClientCurrentlyPaid(c);
+    return paymentFilter === 'paid' ? paid : !paid;
+  });
+
+  const visibleInvoices = filteredInvoicesByRange.filter((inv) => {
+    if (paymentFilter === 'all') return true;
+    return paymentFilter === 'paid' ? inv.status === 'paid' : inv.status !== 'paid';
+  });
 
   return (
     <div className="space-y-6">
@@ -793,6 +887,35 @@ export const BusinessPage: React.FC = () => {
             <Plus className="h-4 w-4" /> Add Client
           </button>
         </div>
+      </div>
+
+      {/* Time Range Filter Bar (Default: All Time) */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: 'all' as const, label: 'All Time' },
+            { id: '1m' as const, label: '1 Month' },
+            { id: '3m' as const, label: '3 Months' },
+            { id: '6m' as const, label: '6 Months' },
+            { id: '1y' as const, label: '1 Year' },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setTimeRange(opt.id)}
+              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                timeRange === opt.id
+                  ? 'bg-sky-600 text-white shadow-sm'
+                  : 'border border-sky-950/10 bg-white text-slate-600 hover:bg-sky-50 dark:border-slate-800 dark:bg-atlas-card dark:text-slate-300'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-[11px] font-medium text-slate-500 dark:text-atlas-muted">
+          Showing: <strong>{rangeLabel}</strong>
+        </span>
       </div>
 
       {/* Business Account Balance & Shift to Personal Banner */}
@@ -850,51 +973,81 @@ export const BusinessPage: React.FC = () => {
         ))}
       </div>
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => setTab('clients')}
-          className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            tab === 'clients' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
-          }`}
-        >
-          Clients ({clients.length})
-        </button>
-        <button
-          onClick={() => setTab('invoices')}
-          className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            tab === 'invoices' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
-          }`}
-        >
-          Invoices ({invoices.length})
-        </button>
-        <button
-          onClick={() => setTab('expenses')}
-          className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            tab === 'expenses' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
-          }`}
-        >
-          Business Expenses &amp; Transfers ({bizExpenses.length})
-        </button>
+      {/* Tabs + Payment Status Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setTab('clients')}
+            className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              tab === 'clients' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
+            }`}
+          >
+            Clients ({visibleClients.length})
+          </button>
+          <button
+            onClick={() => setTab('invoices')}
+            className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              tab === 'invoices' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
+            }`}
+          >
+            Invoices ({visibleInvoices.length})
+          </button>
+          <button
+            onClick={() => setTab('expenses')}
+            className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              tab === 'expenses' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
+            }`}
+          >
+            Business Expenses &amp; Transfers ({filteredBizExpensesByRange.length})
+          </button>
+        </div>
+
+        {(tab === 'clients' || tab === 'invoices') && (
+          <div className="inline-flex rounded-xl border border-sky-950/10 bg-white p-1 dark:border-slate-800 dark:bg-atlas-card">
+            {[
+              { id: 'all' as const, label: 'All' },
+              { id: 'unpaid' as const, label: 'Unpaid' },
+              { id: 'paid' as const, label: 'Paid ✓' },
+            ].map((pf) => (
+              <button
+                key={pf.id}
+                type="button"
+                onClick={() => setPaymentFilter(pf.id)}
+                className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
+                  paymentFilter === pf.id
+                    ? 'bg-sky-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-sky-700 dark:text-slate-300'
+                }`}
+              >
+                {pf.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* CLIENTS TAB */}
       {tab === 'clients' &&
-        (clients.length === 0 ? (
+        (visibleClients.length === 0 ? (
           <EmptyState
             icon={Briefcase}
-            title="No clients yet"
-            description="Add a Monthly or One-Time client to track payments and generate PDF invoices."
-            actionLabel="Add Client"
-            onAction={openNewClient}
+            title={clients.length === 0 ? 'No clients yet' : `No ${paymentFilter} clients`}
+            description={
+              clients.length === 0
+                ? 'Add a Monthly or One-Time client to track payments and generate PDF invoices.'
+                : 'Switch status filter to All to view all your clients.'
+            }
+            actionLabel={clients.length === 0 ? 'Add Client' : 'Show All Clients'}
+            onAction={() => (clients.length === 0 ? openNewClient() : setPaymentFilter('all'))}
           />
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {clients.map((c) => {
+            {visibleClients.map((c) => {
               const isMonthly = c.billing_type === 'monthly';
               const billMonth = getBillMonth(c.id);
               const paidSelectedMonth = isMonthly && isClientPaidForMonth(c.id, billMonth);
               const pending = Math.max(0, Number(c.project_value) - Number(c.amount_paid));
+              const isOneTimePaid = !isMonthly && (c.payment_status === 'paid' || (Number(c.project_value) > 0 && pending === 0));
 
               return (
                 <div key={c.id} className="atlas-card flex flex-col justify-between p-5">
@@ -969,9 +1122,9 @@ export const BusinessPage: React.FC = () => {
                           </>
                         ) : (
                           <>
-                            <span className="text-slate-500">Pending</span>
-                            <p className={`font-bold ${pending > 0 ? 'text-rose-500' : 'text-sky-600'}`}>
-                              {formatCurrency(pending, currency)}
+                            <span className="text-slate-500">{isOneTimePaid ? 'Status' : 'Pending'}</span>
+                            <p className={`font-bold ${isOneTimePaid ? 'text-sky-600' : 'text-rose-500'}`}>
+                              {isOneTimePaid ? 'PAID ✓' : mask(formatCurrency(pending, currency))}
                             </p>
                           </>
                         )}
@@ -995,6 +1148,11 @@ export const BusinessPage: React.FC = () => {
                         <CheckCircle2 className="h-3.5 w-3.5" /> Mark {formatInvoiceMonthLabel(billMonth).split(' ')[0]} Paid
                       </button>
                     )}
+                    {!isMonthly && !isOneTimePaid && (
+                      <button onClick={() => markOneTimePaid(c)} className="atlas-btn-primary py-1.5 text-xs">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Mark Paid
+                      </button>
+                    )}
                     {c.status !== 'completed' && (
                       <button
                         onClick={() => endClientProject(c)}
@@ -1012,17 +1170,17 @@ export const BusinessPage: React.FC = () => {
 
       {/* INVOICES TAB */}
       {tab === 'invoices' &&
-        (invoices.length === 0 ? (
+        (visibleInvoices.length === 0 ? (
           <EmptyState
             icon={FileText}
-            title="No invoices generated yet"
+            title={invoices.length === 0 ? 'No invoices generated yet' : `No ${paymentFilter} invoices in ${rangeLabel}`}
             description="Create a clean PDF invoice with your NayaPay account details (03302079066 — Muhammad Ammar Fakhar)."
             actionLabel="Create Invoice"
             onAction={() => openInvoiceBuilder()}
           />
         ) : (
           <div className="space-y-3">
-            {invoices.map((inv) => {
+            {visibleInvoices.map((inv) => {
               const isPaid = inv.status === 'paid';
               return (
                 <div key={inv.id} className="atlas-card flex flex-wrap items-center justify-between gap-4 p-5">
@@ -1098,17 +1256,17 @@ export const BusinessPage: React.FC = () => {
 
       {/* BUSINESS EXPENSES & TRANSFERS TAB */}
       {tab === 'expenses' &&
-        (bizExpenses.length === 0 ? (
+        (filteredBizExpensesByRange.length === 0 ? (
           <EmptyState
             icon={TrendingDown}
-            title="No business expenses or transfers yet"
+            title={`No business expenses or transfers in ${rangeLabel}`}
             description="Log one-time or monthly tools, employee salaries, outsource charges, or shift your business profit to your Personal Account."
             actionLabel="+ Business Expense"
             onAction={openNewBizExpense}
           />
         ) : (
           <div className="atlas-card divide-y divide-sky-950/10 p-5 dark:divide-slate-800">
-            {bizExpenses.map((e) => {
+            {filteredBizExpensesByRange.map((e) => {
               const isShift = e.category === 'Transfer to Personal';
               const meta = parseBizExpenseMeta(e.notes);
               return (
