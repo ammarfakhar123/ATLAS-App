@@ -22,6 +22,7 @@ import {
   EyeOff,
   Landmark,
   Copy,
+  Undo2,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -67,6 +68,37 @@ export const BusinessPage: React.FC = () => {
   const [shiftModalOpen, setShiftModalOpen] = useState(false);
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
   const [summaryFlowFilter, setSummaryFlowFilter] = useState<'all' | 'in' | 'out'>('all');
+  const [undoStack, setUndoStack] = useState<Array<{ label: string; run: () => Promise<void> }>>([]);
+
+  const pushUndo = (label: string, run: () => Promise<void>) => {
+    setUndoStack((prev) => [{ label, run }, ...prev].slice(0, 15));
+  };
+
+  const handleUndo = async () => {
+    if (undoStack.length === 0) return;
+    const [latest, ...rest] = undoStack;
+    setUndoStack(rest);
+    await latest.run();
+    success(`Undone: ${latest.label}`);
+  };
+
+  // Global Ctrl+Z / Cmd+Z shortcut on Business page
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (isTyping) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        if (undoStack.length > 0) {
+          e.preventDefault();
+          handleUndo();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [undoStack]);
   const [bizExpTitle, setBizExpTitle] = useState('');
   const [bizExpCategory, setBizExpCategory] = useState<BusinessExpense['category']>('Tools & Software');
   const [bizExpFrequency, setBizExpFrequency] = useState<'one_time' | 'monthly'>('one_time');
@@ -800,11 +832,34 @@ export const BusinessPage: React.FC = () => {
   };
 
   const deleteBizExpense = async (id: string) => {
+    const deleted = bizExpenses.find((e) => e.id === id);
     const next = bizExpenses.filter((e) => e.id !== id);
     setBizExpenses(next);
     writeCache(bizExpCacheKey, next);
     await mutateWithOfflineSync({ table: 'business_expenses', action: 'delete', match: { id } });
-    success('Business expense removed.');
+    if (deleted && user) {
+      pushUndo(`Delete "${deleted.title}"`, async () => {
+        setBizExpenses((prev) => {
+          const restored = [deleted, ...prev];
+          writeCache(bizExpCacheKey, restored);
+          return restored;
+        });
+        await mutateWithOfflineSync({
+          table: 'business_expenses',
+          action: 'insert',
+          payload: {
+            id: deleted.id,
+            user_id: user.id,
+            expense_date: deleted.expense_date,
+            category: deleted.category,
+            title: deleted.title,
+            amount: deleted.amount,
+            notes: deleted.notes,
+          },
+        });
+      });
+    }
+    success('Business expense removed. (Press Ctrl+Z to Undo)');
   };
 
   // Shift Remaining Business Balance -> Personal Account (zeros out Business Balance!)
@@ -882,7 +937,22 @@ export const BusinessPage: React.FC = () => {
       }),
     ]);
 
-    success(`Shifted ${formatCurrency(numeric, currency)} to your Personal Account!`);
+    pushUndo(`Shift ${formatCurrency(numeric, currency)} to Personal`, async () => {
+      setBizExpenses((prev) => {
+        const nextList = prev.filter((x) => x.id !== bizId);
+        writeCache(bizExpCacheKey, nextList);
+        return nextList;
+      });
+      writeCache(
+        txKey,
+        readCache<Transaction[]>(txKey, []).filter((x) => x.id !== txId)
+      );
+      await Promise.all([
+        mutateWithOfflineSync({ table: 'business_expenses', action: 'delete', match: { id: bizId } }),
+        mutateWithOfflineSync({ table: 'transactions', action: 'delete', match: { id: txId } }),
+      ]);
+    });
+    success(`Shifted ${formatCurrency(numeric, currency)} to your Personal Account! (Ctrl+Z to Undo)`);
   };
 
   // Clear Available Business Balance to 0 without transferring to Personal Finance
@@ -921,16 +991,54 @@ export const BusinessPage: React.FC = () => {
         notes: clearEntry.notes,
       },
     });
-    success('Available Business Balance set to PKR 0!');
+    pushUndo('Clear Balance to 0', async () => {
+      setBizExpenses((prev) => {
+        const nextList = prev.filter((x) => x.id !== bizId);
+        writeCache(bizExpCacheKey, nextList);
+        return nextList;
+      });
+      await mutateWithOfflineSync({ table: 'business_expenses', action: 'delete', match: { id: bizId } });
+    });
+    success('Available Business Balance set to PKR 0! (Ctrl+Z to Undo)');
   };
 
   const confirmDeleteClient = async () => {
     if (!deleteTarget) return;
-    const next = clients.filter((c) => c.id !== deleteTarget.id);
+    const deleted = deleteTarget;
+    const next = clients.filter((c) => c.id !== deleted.id);
     setClients(next);
     writeCache(clientCacheKey, next);
-    await mutateWithOfflineSync({ table: 'clients', action: 'delete', match: { id: deleteTarget.id } });
-    success('Client deleted.');
+    await mutateWithOfflineSync({ table: 'clients', action: 'delete', match: { id: deleted.id } });
+    if (user) {
+      pushUndo(`Delete Client "${deleted.name}"`, async () => {
+        setClients((prev) => {
+          const restored = [deleted, ...prev];
+          writeCache(clientCacheKey, restored);
+          return restored;
+        });
+        await mutateWithOfflineSync({
+          table: 'clients',
+          action: 'insert',
+          payload: {
+            id: deleted.id,
+            user_id: user.id,
+            name: deleted.name,
+            company: deleted.company,
+            email: deleted.email,
+            phone: deleted.phone,
+            services: deleted.services,
+            billing_type: deleted.billing_type,
+            project_value: deleted.project_value,
+            amount_paid: deleted.amount_paid,
+            payment_status: deleted.payment_status,
+            status: deleted.status,
+            follow_up_date: deleted.follow_up_date,
+            notes: deleted.notes,
+          },
+        });
+      });
+    }
+    success('Client deleted. (Press Ctrl+Z to Undo)');
     setDeleteTarget(null);
   };
 
@@ -1079,6 +1187,16 @@ export const BusinessPage: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {undoStack.length > 0 && (
+            <button
+              type="button"
+              onClick={handleUndo}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-700 transition hover:bg-amber-500 hover:text-white dark:text-amber-300"
+              title={`Undo: ${undoStack[0].label} (Ctrl+Z)`}
+            >
+              <Undo2 className="h-4 w-4" /> Undo (Ctrl+Z)
+            </button>
+          )}
           <button
             onClick={() => {
               setSummaryFlowFilter('all');
