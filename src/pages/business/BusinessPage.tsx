@@ -60,6 +60,7 @@ export const BusinessPage: React.FC = () => {
   const [bizExpTitle, setBizExpTitle] = useState('');
   const [bizExpCategory, setBizExpCategory] = useState<BusinessExpense['category']>('Tools & Software');
   const [bizExpFrequency, setBizExpFrequency] = useState<'one_time' | 'monthly'>('one_time');
+  const [bizExpStatus, setBizExpStatus] = useState<'paid' | 'pending'>('paid');
   const [bizExpAmount, setBizExpAmount] = useState('');
   const [bizExpDate, setBizExpDate] = useState(getTodayISO());
   const [bizExpNotes, setBizExpNotes] = useState('');
@@ -67,19 +68,33 @@ export const BusinessPage: React.FC = () => {
   const [shiftNote, setShiftNote] = useState('Business Profit Transfer to Personal');
 
   const parseBizExpenseMeta = (rawNotes?: string) => {
-    const str = (rawNotes || '').trim();
-    if (str.startsWith('[Monthly]')) {
-      return {
-        frequency: 'monthly' as const,
-        cleanNotes: str.replace(/^\[Monthly\]\s*/i, '').trim(),
-      };
-    }
-    return { frequency: 'one_time' as const, cleanNotes: str };
+    let str = (rawNotes || '').trim();
+    const isMonthly = /^\[Monthly\]/i.test(str) || /\[Monthly\]/i.test(str);
+    const isPending = /\[Pending\]/i.test(str);
+    str = str
+      .replace(/\[Monthly\]\s*/gi, '')
+      .replace(/\[Pending\]\s*/gi, '')
+      .trim();
+    return {
+      frequency: isMonthly ? ('monthly' as const) : ('one_time' as const),
+      payStatus: isPending ? ('pending' as const) : ('paid' as const),
+      cleanNotes: str,
+    };
   };
 
-  const encodeBizExpenseNotes = (freq: 'one_time' | 'monthly', rawNotes: string) => {
-    const clean = rawNotes.replace(/^\[Monthly\]\s*/i, '').trim();
-    return freq === 'monthly' ? (clean ? `[Monthly] ${clean}` : '[Monthly]') : clean;
+  const encodeBizExpenseNotes = (
+    freq: 'one_time' | 'monthly',
+    payStatus: 'paid' | 'pending',
+    rawNotes: string
+  ) => {
+    const clean = rawNotes
+      .replace(/\[Monthly\]\s*/gi, '')
+      .replace(/\[Pending\]\s*/gi, '')
+      .trim();
+    const tags: string[] = [];
+    if (freq === 'monthly') tags.push('[Monthly]');
+    if (payStatus === 'pending') tags.push('[Pending]');
+    return [...tags, clean].filter(Boolean).join(' ');
   };
 
   const getBillMonth = (clientId: string) => clientBillMonths[clientId] || currentMonth;
@@ -100,6 +115,7 @@ export const BusinessPage: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [services, setServices] = useState('');
   const [billingType, setBillingType] = useState<'one_time' | 'monthly'>('monthly');
+  const [clientFormMonth, setClientFormMonth] = useState(currentMonth);
   const [projectValue, setProjectValue] = useState(0);
   const [amountPaid, setAmountPaid] = useState(0);
   const [paymentStatus, setPaymentStatus] = useState<Client['payment_status']>('pending');
@@ -150,6 +166,7 @@ export const BusinessPage: React.FC = () => {
     setPhone('');
     setServices('');
     setBillingType('monthly');
+    setClientFormMonth(currentMonth);
     setProjectValue(0);
     setAmountPaid(0);
     setPaymentStatus('pending');
@@ -167,6 +184,7 @@ export const BusinessPage: React.FC = () => {
     setPhone(c.phone);
     setServices(c.services);
     setBillingType(c.billing_type || 'one_time');
+    setClientFormMonth(getBillMonth(c.id));
     setProjectValue(Number(c.project_value));
     setAmountPaid(Number(c.amount_paid));
     setPaymentStatus(c.payment_status);
@@ -212,6 +230,56 @@ export const BusinessPage: React.FC = () => {
     const nextList = editing ? clients.map((c) => (c.id === editing.id ? record : c)) : [record, ...clients];
     setClients(nextList);
     writeCache(clientCacheKey, nextList);
+    if (record.billing_type === 'monthly' && clientFormMonth) {
+      setBillMonth(id, clientFormMonth);
+      // If marked Paid for this Billing Month, ensure a paid record exists for that exact month
+      if (record.payment_status === 'paid' && !isClientPaidForMonth(id, clientFormMonth)) {
+        const invId = crypto.randomUUID();
+        const invNumber = `INV-${clientFormMonth.replace('-', '')}-${String(invoices.length + 1).padStart(3, '0')}`;
+        const paidInv: Invoice = {
+          id: invId,
+          user_id: user.id,
+          client_id: id,
+          invoice_number: invNumber,
+          client_name: record.name,
+          client_business: record.company || record.name,
+          client_email: record.email || '',
+          invoice_month: clientFormMonth,
+          due_date: getTodayISO(),
+          items: [{ description: `${record.services || 'Monthly Retainer'} (${formatInvoiceMonthLabel(clientFormMonth)})`, amount: record.project_value || record.amount_paid }],
+          total_amount: record.project_value || record.amount_paid,
+          status: 'paid',
+          sent_at: nowISO,
+          paid_at: nowISO,
+          notes: 'Auto-logged from Monthly Client Paid status',
+          created_at: nowISO,
+        };
+        const nextInvs = [paidInv, ...invoices];
+        setInvoices(nextInvs);
+        writeCache(invoiceCacheKey, nextInvs);
+        mutateWithOfflineSync({
+          table: 'invoices',
+          action: 'insert',
+          payload: {
+            id: invId,
+            user_id: user.id,
+            client_id: id,
+            invoice_number: paidInv.invoice_number,
+            client_name: paidInv.client_name,
+            client_business: paidInv.client_business,
+            client_email: paidInv.client_email,
+            invoice_month: paidInv.invoice_month,
+            due_date: paidInv.due_date,
+            items: paidInv.items,
+            total_amount: paidInv.total_amount,
+            status: 'paid',
+            sent_at: nowISO,
+            paid_at: nowISO,
+            notes: paidInv.notes,
+          },
+        });
+      }
+    }
     setModalOpen(false);
 
     const payload = {
@@ -528,12 +596,13 @@ export const BusinessPage: React.FC = () => {
     success(`Invoice ${inv.invoice_number} marked PAID & added to Business Balance!`);
   };
 
-  // Business Expenses (Tools, Employees, Outsource) — supports One-Time, Monthly & Edit
+  // Business Expenses (Tools, Employees, Outsource) — supports One-Time, Monthly, Pending/Paid & Edit
   const openNewBizExpense = () => {
     setEditingBizExp(null);
     setBizExpTitle('');
     setBizExpCategory('Tools & Software');
     setBizExpFrequency('one_time');
+    setBizExpStatus('paid');
     setBizExpAmount('');
     setBizExpDate(getTodayISO());
     setBizExpNotes('');
@@ -546,10 +615,28 @@ export const BusinessPage: React.FC = () => {
     setBizExpTitle(exp.title);
     setBizExpCategory(exp.category);
     setBizExpFrequency(meta.frequency);
+    setBizExpStatus(meta.payStatus);
     setBizExpAmount(String(exp.amount));
     setBizExpDate(exp.expense_date);
     setBizExpNotes(meta.cleanNotes);
     setBizExpModalOpen(true);
+  };
+
+  const toggleBizExpensePaid = async (exp: BusinessExpense) => {
+    const meta = parseBizExpenseMeta(exp.notes);
+    const nextStatus = meta.payStatus === 'pending' ? 'paid' : 'pending';
+    const nextNotes = encodeBizExpenseNotes(meta.frequency, nextStatus, meta.cleanNotes);
+    const updated: BusinessExpense = { ...exp, notes: nextNotes };
+    const next = bizExpenses.map((x) => (x.id === exp.id ? updated : x));
+    setBizExpenses(next);
+    writeCache(bizExpCacheKey, next);
+    await mutateWithOfflineSync({
+      table: 'business_expenses',
+      action: 'update',
+      match: { id: exp.id },
+      payload: { notes: nextNotes },
+    });
+    success(`${exp.title} marked as ${nextStatus === 'paid' ? 'PAID' : 'PENDING'}!`);
   };
 
   const handleSaveBizExpense = async (e: React.FormEvent) => {
@@ -560,7 +647,7 @@ export const BusinessPage: React.FC = () => {
       showError('Enter expense title and a valid amount.');
       return;
     }
-    const encodedNotes = encodeBizExpenseNotes(bizExpFrequency, bizExpNotes);
+    const encodedNotes = encodeBizExpenseNotes(bizExpFrequency, bizExpStatus, bizExpNotes);
 
     if (editingBizExp) {
       const updated: BusinessExpense = {
@@ -838,13 +925,19 @@ export const BusinessPage: React.FC = () => {
     : clients.reduce((s, c) => s + Number(c.amount_paid), 0);
 
   const totalOperatingExpenses = filteredBizExpensesByRange
-    .filter((e) => e.category !== 'Transfer to Personal')
+    .filter((e) => e.category !== 'Transfer to Personal' && parseBizExpenseMeta(e.notes).payStatus === 'paid')
     .reduce((s, e) => s + Number(e.amount), 0);
   const totalShiftedToPersonal = filteredBizExpensesByRange
     .filter((e) => e.category === 'Transfer to Personal')
     .reduce((s, e) => s + Number(e.amount), 0);
   const availableBusinessBalance = Math.max(0, totalRevenue - totalOperatingExpenses - totalShiftedToPersonal);
   const monthlyClientsCount = clients.filter((c) => c.billing_type === 'monthly' && c.status === 'active').length;
+
+  const visibleBizExpenses = filteredBizExpensesByRange.filter((e) => {
+    if (paymentFilter === 'all') return true;
+    const isPaid = e.category === 'Transfer to Personal' || parseBizExpenseMeta(e.notes).payStatus === 'paid';
+    return paymentFilter === 'paid' ? isPaid : !isPaid;
+  });
 
   const isClientCurrentlyPaid = (c: Client) => {
     if (c.billing_type === 'monthly') {
@@ -998,32 +1091,30 @@ export const BusinessPage: React.FC = () => {
               tab === 'expenses' ? 'bg-sky-600 text-white' : 'atlas-btn-secondary'
             }`}
           >
-            Business Expenses &amp; Transfers ({filteredBizExpensesByRange.length})
+            Business Expenses &amp; Transfers ({visibleBizExpenses.length})
           </button>
         </div>
 
-        {(tab === 'clients' || tab === 'invoices') && (
-          <div className="inline-flex rounded-xl border border-sky-950/10 bg-white p-1 dark:border-slate-800 dark:bg-atlas-card">
-            {[
-              { id: 'all' as const, label: 'All' },
-              { id: 'unpaid' as const, label: 'Unpaid' },
-              { id: 'paid' as const, label: 'Paid ✓' },
-            ].map((pf) => (
-              <button
-                key={pf.id}
-                type="button"
-                onClick={() => setPaymentFilter(pf.id)}
-                className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
-                  paymentFilter === pf.id
-                    ? 'bg-sky-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-sky-700 dark:text-slate-300'
-                }`}
-              >
-                {pf.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="inline-flex rounded-xl border border-sky-950/10 bg-white p-1 dark:border-slate-800 dark:bg-atlas-card">
+          {[
+            { id: 'all' as const, label: 'All' },
+            { id: 'unpaid' as const, label: 'Pending' },
+            { id: 'paid' as const, label: 'Paid ✓' },
+          ].map((pf) => (
+            <button
+              key={pf.id}
+              type="button"
+              onClick={() => setPaymentFilter(pf.id)}
+              className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
+                paymentFilter === pf.id
+                  ? 'bg-sky-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-sky-700 dark:text-slate-300'
+              }`}
+            >
+              {pf.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* CLIENTS TAB */}
@@ -1256,7 +1347,7 @@ export const BusinessPage: React.FC = () => {
 
       {/* BUSINESS EXPENSES & TRANSFERS TAB */}
       {tab === 'expenses' &&
-        (filteredBizExpensesByRange.length === 0 ? (
+        (visibleBizExpenses.length === 0 ? (
           <EmptyState
             icon={TrendingDown}
             title={`No business expenses or transfers in ${rangeLabel}`}
@@ -1266,9 +1357,10 @@ export const BusinessPage: React.FC = () => {
           />
         ) : (
           <div className="atlas-card divide-y divide-sky-950/10 p-5 dark:divide-slate-800">
-            {filteredBizExpensesByRange.map((e) => {
+            {visibleBizExpenses.map((e) => {
               const isShift = e.category === 'Transfer to Personal';
               const meta = parseBizExpenseMeta(e.notes);
+              const isPending = !isShift && meta.payStatus === 'pending';
               return (
                 <div key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div>
@@ -1295,15 +1387,38 @@ export const BusinessPage: React.FC = () => {
                           {meta.frequency === 'monthly' ? 'Monthly' : 'One-Time'}
                         </span>
                       )}
+                      {!isShift && (
+                        <button
+                          type="button"
+                          onClick={() => toggleBizExpensePaid(e)}
+                          title="Click to toggle Paid / Pending"
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase transition ${
+                            isPending
+                              ? 'bg-amber-500/15 text-amber-700 hover:bg-amber-500 hover:text-white dark:text-amber-300'
+                              : 'bg-sky-500/15 text-sky-700 hover:bg-sky-600 hover:text-white dark:text-sky-300'
+                          }`}
+                        >
+                          {isPending ? 'Pending' : 'Paid ✓'}
+                        </button>
+                      )}
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500">
                       {e.expense_date} {meta.cleanNotes && `• ${meta.cleanNotes}`}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`text-sm font-bold ${isShift ? 'text-sky-600' : 'text-rose-500'}`}>
+                    <span className={`text-sm font-bold ${isShift ? 'text-sky-600' : isPending ? 'text-amber-600' : 'text-rose-500'}`}>
                       -{mask(formatCurrency(Number(e.amount), currency))}
                     </span>
+                    {isPending && (
+                      <button
+                        onClick={() => toggleBizExpensePaid(e)}
+                        className="rounded-lg bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-600 hover:text-white dark:text-sky-300"
+                        title="Mark Expense Paid"
+                      >
+                        Mark Paid
+                      </button>
+                    )}
                     {!isShift && meta.frequency === 'monthly' && (
                       <button
                         onClick={() => logMonthlyExpenseAgain(e)}
@@ -1531,9 +1646,22 @@ export const BusinessPage: React.FC = () => {
               <input type="number" required min={1} value={bizExpAmount} onChange={(e) => setBizExpAmount(e.target.value)} className="atlas-input" />
             </div>
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium">Notes (optional)</label>
-            <input value={bizExpNotes} onChange={(e) => setBizExpNotes(e.target.value)} className="atlas-input" />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium">Payment Status</label>
+              <select
+                value={bizExpStatus}
+                onChange={(e) => setBizExpStatus(e.target.value as 'paid' | 'pending')}
+                className="atlas-input"
+              >
+                <option value="paid">Paid ✓</option>
+                <option value="pending">Pending (Dene Hain)</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium">Notes (optional)</label>
+              <input value={bizExpNotes} onChange={(e) => setBizExpNotes(e.target.value)} className="atlas-input" />
+            </div>
           </div>
           <div className="flex justify-end gap-3">
             <button
@@ -1633,6 +1761,18 @@ export const BusinessPage: React.FC = () => {
             <label className="mb-1 block text-xs font-medium">Services</label>
             <input value={services} onChange={(e) => setServices(e.target.value)} className="atlas-input" placeholder="Web Development, Management, Ads..." />
           </div>
+          {billingType === 'monthly' && (
+            <div>
+              <label className="mb-1 block text-xs font-medium">Billing Month (Kon se month ka hai)</label>
+              <input
+                type="month"
+                required
+                value={clientFormMonth}
+                onChange={(e) => setClientFormMonth(e.target.value)}
+                className="atlas-input"
+              />
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium">
