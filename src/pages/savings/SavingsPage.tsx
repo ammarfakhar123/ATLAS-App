@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { PiggyBank, Plus, Trash2, Calendar } from 'lucide-react';
+import { PiggyBank, Plus, Trash2, Calendar, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
+import { useBalancePrivacy } from '@/hooks/useBalancePrivacy';
 import { supabase } from '@/lib/supabase';
 import { mutateWithOfflineSync, readCache, writeCache } from '@/lib/offlineSync';
 import { formatCurrency, getTodayISO } from '@/lib/utils';
@@ -17,6 +18,7 @@ function toISO(d: Date): string {
 export const SavingsPage: React.FC = () => {
   const { user, preferences } = useAuth();
   const { success, error: showError } = useToast();
+  const { hideBalance, toggleHideBalance, mask } = useBalancePrivacy();
 
   const savCacheKey = `savings-${user?.id || 'anon'}`;
   const recCacheKey = `receivables-${user?.id || 'anon'}`;
@@ -175,20 +177,31 @@ export const SavingsPage: React.FC = () => {
       </div>
 
       {/* Main Expected Savings Forecast Banner */}
-      <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-br from-[#0284C7] via-[#0B8F4B] to-[#34B84A] p-6 text-white shadow-glow">
+      <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-br from-[#033A6B] via-[#0274BD] to-[#2596FF] p-6 text-white shadow-glow">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#D9F99D]">
-              Expected Total Savings Till {savingsTargetMonth}
-            </p>
-            <h2 className="mt-1 text-4xl font-extrabold">{formatCurrency(expectedTotalTillTarget, currency)}</h2>
-            <p className="mt-2 text-xs text-sky-50/90">
-              Your Saved Balance: <strong>{formatCurrency(totalActualSavings, currency)}</strong> • Pending Dues till{' '}
-              <strong>{savingsTargetMonth}</strong>: <strong>{formatCurrency(pendingDuesTillTarget, currency)}</strong>
+            <div className="flex items-center gap-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-sky-200">
+                Expected Total Savings Till {savingsTargetMonth}
+              </p>
+              <button
+                type="button"
+                onClick={toggleHideBalance}
+                className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm transition hover:bg-white/25"
+                title={hideBalance ? 'Show Balance' : 'Hide Balance'}
+              >
+                {hideBalance ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                {hideBalance ? 'Show' : 'Hide'}
+              </button>
+            </div>
+            <h2 className="mt-1 text-4xl font-extrabold">{mask(formatCurrency(expectedTotalTillTarget, currency))}</h2>
+            <p className="mt-2 text-xs text-sky-100/90">
+              Your Saved Balance: <strong>{mask(formatCurrency(totalActualSavings, currency))}</strong> • Pending Dues till{' '}
+              <strong>{savingsTargetMonth}</strong>: <strong>{mask(formatCurrency(pendingDuesTillTarget, currency))}</strong>
             </p>
           </div>
           <div className="rounded-xl bg-white/15 p-3.5 backdrop-blur-sm">
-            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#D9F99D]">
+            <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-sky-200">
               <Calendar className="h-3.5 w-3.5" /> Check Savings Till Month
             </label>
             <input
@@ -206,7 +219,7 @@ export const SavingsPage: React.FC = () => {
         <div className="atlas-card p-5">
           <p className="text-xs font-semibold text-slate-500">Actual Saved So Far (Your Vault)</p>
           <p className="mt-1 text-2xl font-bold text-sky-600 dark:text-sky-400">
-            {formatCurrency(totalActualSavings, currency)}
+            {mask(formatCurrency(totalActualSavings, currency))}
           </p>
         </div>
         <div className="atlas-card p-5">

@@ -15,6 +15,8 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Pencil,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -29,6 +31,7 @@ import {
 } from 'recharts';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
+import { useBalancePrivacy } from '@/hooks/useBalancePrivacy';
 import { supabase } from '@/lib/supabase';
 import { mutateWithOfflineSync, readCache, writeCache } from '@/lib/offlineSync';
 import { formatCurrency, getTodayISO } from '@/lib/utils';
@@ -62,6 +65,7 @@ function getCycleRange(year: number, monthIndex: number, startDay: number): { st
 export const FinancePage: React.FC = () => {
   const { user, preferences } = useAuth();
   const { success, error: showError, info } = useToast();
+  const { hideBalance, toggleHideBalance, mask } = useBalancePrivacy();
 
   const txCacheKey = `tx-${user?.id || 'anon'}`;
   const recCacheKey = `receivables-${user?.id || 'anon'}`;
@@ -606,23 +610,34 @@ export const FinancePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Top Section Switcher: Monthly Cashflow vs Separate Savings */}
-      <div className="flex gap-2">
+      {/* Top Section Switcher: Monthly Cashflow vs Separate Savings + Hide Balance */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setActiveTab('cashflow')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              activeTab === 'cashflow' ? 'bg-sky-600 text-white shadow-sm' : 'atlas-btn-secondary'
+            }`}
+          >
+            <Wallet className="h-4 w-4" /> Monthly Finance (In / Out)
+          </button>
+          <button
+            onClick={() => setActiveTab('savings')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              activeTab === 'savings' ? 'bg-sky-600 text-white shadow-sm' : 'atlas-btn-secondary'
+            }`}
+          >
+            <PiggyBank className="h-4 w-4" /> My Savings ({mask(formatCurrency(totalManualSavings, currency))})
+          </button>
+        </div>
         <button
-          onClick={() => setActiveTab('cashflow')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            activeTab === 'cashflow' ? 'bg-sky-600 text-white shadow-sm' : 'atlas-btn-secondary'
-          }`}
+          type="button"
+          onClick={toggleHideBalance}
+          className="atlas-btn-secondary py-2 text-xs"
+          title={hideBalance ? 'Show Balance' : 'Hide Balance'}
         >
-          <Wallet className="h-4 w-4" /> Monthly Finance (In / Out)
-        </button>
-        <button
-          onClick={() => setActiveTab('savings')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            activeTab === 'savings' ? 'bg-sky-600 text-white shadow-sm' : 'atlas-btn-secondary'
-          }`}
-        >
-          <PiggyBank className="h-4 w-4" /> My Savings ({formatCurrency(totalManualSavings, currency)})
+          {hideBalance ? <Eye className="h-4 w-4 text-sky-600" /> : <EyeOff className="h-4 w-4 text-slate-500" />}
+          {hideBalance ? 'Show Balance' : 'Hide Balance'}
         </button>
       </div>
 
@@ -678,17 +693,17 @@ export const FinancePage: React.FC = () => {
                 <ArrowDownLeft className="h-4 w-4" /> Money In (Paise Aaye)
               </p>
               <p className="mt-2 text-2xl font-bold text-sky-600 dark:text-sky-400">
-                {formatCurrency(cycleMoneyIn, currency)}
+                {mask(formatCurrency(cycleMoneyIn, currency))}
               </p>
             </div>
             <div className="atlas-card p-5">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-rose-500">
                 <ArrowUpRight className="h-4 w-4" /> Money Out (Kharch / To Savings)
               </p>
-              <p className="mt-2 text-2xl font-bold text-rose-500">{formatCurrency(cycleMoneyOut, currency)}</p>
+              <p className="mt-2 text-2xl font-bold text-rose-500">{mask(formatCurrency(cycleMoneyOut, currency))}</p>
               {budget && Number(budget.limit_amount) > 0 && (
                 <p className="mt-1 text-xs text-slate-500">
-                  Budget limit: {formatCurrency(Number(budget.limit_amount), currency)}
+                  Budget limit: {mask(formatCurrency(Number(budget.limit_amount), currency))}
                 </p>
               )}
             </div>
@@ -697,7 +712,7 @@ export const FinancePage: React.FC = () => {
                 <TrendingUp className="h-4 w-4 text-sky-600" /> Remaining Cashflow Balance
               </p>
               <p className={`mt-2 text-2xl font-bold ${cycleBalance >= 0 ? 'text-sky-700 dark:text-sky-300' : 'text-rose-500'}`}>
-                {formatCurrency(cycleBalance, currency)}
+                {mask(formatCurrency(cycleBalance, currency))}
               </p>
             </div>
           </div>

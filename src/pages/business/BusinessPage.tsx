@@ -18,9 +18,12 @@ import {
   ArrowRightLeft,
   TrendingDown,
   BarChart3,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
+import { useBalancePrivacy } from '@/hooks/useBalancePrivacy';
 import { supabase } from '@/lib/supabase';
 import { mutateWithOfflineSync, readCache, writeCache } from '@/lib/offlineSync';
 import { downloadInvoicePDF, formatInvoiceMonthLabel, openInvoiceEmail, PAYMENT_ACCOUNT } from '@/lib/invoicePdf';
@@ -33,6 +36,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 export const BusinessPage: React.FC = () => {
   const { user, preferences } = useAuth();
   const { success, error: showError, info } = useToast();
+  const { hideBalance, toggleHideBalance, mask } = useBalancePrivacy();
 
   const clientCacheKey = `clients-${user?.id || 'anon'}`;
   const invoiceCacheKey = `invoices-${user?.id || 'anon'}`;
@@ -48,15 +52,33 @@ export const BusinessPage: React.FC = () => {
 
   // Business Expense, Summary & Shift-to-Personal modals
   const [bizExpModalOpen, setBizExpModalOpen] = useState(false);
+  const [editingBizExp, setEditingBizExp] = useState<BusinessExpense | null>(null);
   const [shiftModalOpen, setShiftModalOpen] = useState(false);
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);
   const [bizExpTitle, setBizExpTitle] = useState('');
   const [bizExpCategory, setBizExpCategory] = useState<BusinessExpense['category']>('Tools & Software');
+  const [bizExpFrequency, setBizExpFrequency] = useState<'one_time' | 'monthly'>('one_time');
   const [bizExpAmount, setBizExpAmount] = useState('');
   const [bizExpDate, setBizExpDate] = useState(getTodayISO());
   const [bizExpNotes, setBizExpNotes] = useState('');
   const [shiftAmount, setShiftAmount] = useState('');
   const [shiftNote, setShiftNote] = useState('Business Profit Transfer to Personal');
+
+  const parseBizExpenseMeta = (rawNotes?: string) => {
+    const str = (rawNotes || '').trim();
+    if (str.startsWith('[Monthly]')) {
+      return {
+        frequency: 'monthly' as const,
+        cleanNotes: str.replace(/^\[Monthly\]\s*/i, '').trim(),
+      };
+    }
+    return { frequency: 'one_time' as const, cleanNotes: str };
+  };
+
+  const encodeBizExpenseNotes = (freq: 'one_time' | 'monthly', rawNotes: string) => {
+    const clean = rawNotes.replace(/^\[Monthly\]\s*/i, '').trim();
+    return freq === 'monthly' ? (clean ? `[Monthly] ${clean}` : '[Monthly]') : clean;
+  };
 
   const getBillMonth = (clientId: string) => clientBillMonths[clientId] || currentMonth;
   const setBillMonth = (clientId: string, ym: string) =>
@@ -495,8 +517,31 @@ export const BusinessPage: React.FC = () => {
     success(`Invoice ${inv.invoice_number} marked PAID & added to Business Balance!`);
   };
 
-  // Business Expenses (Tools, Employees, Outsource)
-  const handleAddBizExpense = async (e: React.FormEvent) => {
+  // Business Expenses (Tools, Employees, Outsource) — supports One-Time, Monthly & Edit
+  const openNewBizExpense = () => {
+    setEditingBizExp(null);
+    setBizExpTitle('');
+    setBizExpCategory('Tools & Software');
+    setBizExpFrequency('one_time');
+    setBizExpAmount('');
+    setBizExpDate(getTodayISO());
+    setBizExpNotes('');
+    setBizExpModalOpen(true);
+  };
+
+  const openEditBizExpense = (exp: BusinessExpense) => {
+    const meta = parseBizExpenseMeta(exp.notes);
+    setEditingBizExp(exp);
+    setBizExpTitle(exp.title);
+    setBizExpCategory(exp.category);
+    setBizExpFrequency(meta.frequency);
+    setBizExpAmount(String(exp.amount));
+    setBizExpDate(exp.expense_date);
+    setBizExpNotes(meta.cleanNotes);
+    setBizExpModalOpen(true);
+  };
+
+  const handleSaveBizExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     const numeric = Number(bizExpAmount);
@@ -504,6 +549,42 @@ export const BusinessPage: React.FC = () => {
       showError('Enter expense title and a valid amount.');
       return;
     }
+    const encodedNotes = encodeBizExpenseNotes(bizExpFrequency, bizExpNotes);
+
+    if (editingBizExp) {
+      const updated: BusinessExpense = {
+        ...editingBizExp,
+        expense_date: bizExpDate,
+        category: bizExpCategory,
+        title: bizExpTitle.trim(),
+        amount: numeric,
+        notes: encodedNotes,
+      };
+      const next = bizExpenses.map((x) => (x.id === editingBizExp.id ? updated : x));
+      setBizExpenses(next);
+      writeCache(bizExpCacheKey, next);
+      setEditingBizExp(null);
+      setBizExpTitle('');
+      setBizExpAmount('');
+      setBizExpNotes('');
+      setBizExpModalOpen(false);
+
+      await mutateWithOfflineSync({
+        table: 'business_expenses',
+        action: 'update',
+        match: { id: editingBizExp.id },
+        payload: {
+          expense_date: updated.expense_date,
+          category: updated.category,
+          title: updated.title,
+          amount: updated.amount,
+          notes: updated.notes,
+        },
+      });
+      success(`Business expense updated: ${updated.title}`);
+      return;
+    }
+
     const id = crypto.randomUUID();
     const record: BusinessExpense = {
       id,
@@ -512,7 +593,7 @@ export const BusinessPage: React.FC = () => {
       category: bizExpCategory,
       title: bizExpTitle.trim(),
       amount: numeric,
-      notes: bizExpNotes.trim(),
+      notes: encodedNotes,
       created_at: new Date().toISOString(),
     };
     const next = [record, ...bizExpenses];
@@ -536,7 +617,41 @@ export const BusinessPage: React.FC = () => {
         notes: record.notes,
       },
     });
-    success(`Business expense recorded: ${formatCurrency(numeric, currency)} (${record.category})`);
+    success(
+      `${bizExpFrequency === 'monthly' ? 'Monthly' : 'One-Time'} expense recorded: ${formatCurrency(numeric, currency)}`
+    );
+  };
+
+  const logMonthlyExpenseAgain = async (exp: BusinessExpense) => {
+    if (!user) return;
+    const id = crypto.randomUUID();
+    const record: BusinessExpense = {
+      id,
+      user_id: user.id,
+      expense_date: getTodayISO(),
+      category: exp.category,
+      title: exp.title,
+      amount: Number(exp.amount),
+      notes: exp.notes,
+      created_at: new Date().toISOString(),
+    };
+    const next = [record, ...bizExpenses];
+    setBizExpenses(next);
+    writeCache(bizExpCacheKey, next);
+    await mutateWithOfflineSync({
+      table: 'business_expenses',
+      action: 'insert',
+      payload: {
+        id,
+        user_id: user.id,
+        expense_date: record.expense_date,
+        category: record.category,
+        title: record.title,
+        amount: record.amount,
+        notes: record.notes,
+      },
+    });
+    success(`Logged monthly expense "${exp.title}" for today!`);
   };
 
   const deleteBizExpense = async (id: string) => {
@@ -668,7 +783,7 @@ export const BusinessPage: React.FC = () => {
           <button onClick={() => setSummaryModalOpen(true)} className="atlas-btn-secondary">
             <BarChart3 className="h-4 w-4 text-sky-600" /> Summary
           </button>
-          <button onClick={() => setBizExpModalOpen(true)} className="atlas-btn-secondary">
+          <button onClick={openNewBizExpense} className="atlas-btn-secondary">
             <TrendingDown className="h-4 w-4 text-rose-500" /> + Business Expense
           </button>
           <button onClick={() => openInvoiceBuilder()} className="atlas-btn-secondary">
@@ -681,17 +796,30 @@ export const BusinessPage: React.FC = () => {
       </div>
 
       {/* Business Account Balance & Shift to Personal Banner */}
-      <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-br from-[#0284C7] via-[#0B8F4B] to-[#34B84A] p-5 text-white shadow-glow">
+      <div className="rounded-2xl border border-sky-500/30 bg-gradient-to-br from-[#033A6B] via-[#0274BD] to-[#2596FF] p-5 text-white shadow-glow">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#D9F99D]">
-              Available Business Balance
-            </p>
-            <h2 className="mt-1 text-3xl font-extrabold">{formatCurrency(availableBusinessBalance, currency)}</h2>
-            <p className="mt-1 text-xs text-sky-50/90">
-              Revenue In: {formatCurrency(totalRevenue, currency)} • Expenses Out:{' '}
-              {formatCurrency(totalOperatingExpenses, currency)} • Shifted to Personal:{' '}
-              {formatCurrency(totalShiftedToPersonal, currency)}
+            <div className="flex items-center gap-2.5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-sky-200">
+                Available Business Balance
+              </p>
+              <button
+                type="button"
+                onClick={toggleHideBalance}
+                className="inline-flex items-center gap-1 rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm transition hover:bg-white/25"
+                title={hideBalance ? 'Show Balance' : 'Hide Balance'}
+              >
+                {hideBalance ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                {hideBalance ? 'Show' : 'Hide'}
+              </button>
+            </div>
+            <h2 className="mt-1 text-3xl font-extrabold tracking-tight">
+              {mask(formatCurrency(availableBusinessBalance, currency))}
+            </h2>
+            <p className="mt-1 text-xs text-sky-100/90">
+              Revenue In: {mask(formatCurrency(totalRevenue, currency))} • Expenses Out:{' '}
+              {mask(formatCurrency(totalOperatingExpenses, currency))} • Shifted to Personal:{' '}
+              {mask(formatCurrency(totalShiftedToPersonal, currency))}
             </p>
           </div>
           <button
@@ -712,8 +840,8 @@ export const BusinessPage: React.FC = () => {
         {[
           { label: 'Total Clients', val: String(clients.length), cls: '' },
           { label: 'Active Monthly Retainers', val: String(monthlyClientsCount), cls: 'text-sky-600 dark:text-sky-400' },
-          { label: 'Business Expenses Out', val: formatCurrency(totalOperatingExpenses, currency), cls: 'text-rose-500' },
-          { label: 'Shifted to Personal', val: formatCurrency(totalShiftedToPersonal, currency), cls: 'text-sky-700 dark:text-sky-300' },
+          { label: 'Business Expenses Out', val: mask(formatCurrency(totalOperatingExpenses, currency)), cls: 'text-rose-500' },
+          { label: 'Shifted to Personal', val: mask(formatCurrency(totalShiftedToPersonal, currency)), cls: 'text-sky-700 dark:text-sky-300' },
         ].map((kpi) => (
           <div key={kpi.label} className="atlas-card p-4">
             <p className="text-xs text-slate-500 dark:text-atlas-muted">{kpi.label}</p>
@@ -974,16 +1102,17 @@ export const BusinessPage: React.FC = () => {
           <EmptyState
             icon={TrendingDown}
             title="No business expenses or transfers yet"
-            description="Log tools, employee salaries, outsource charges, or shift your business profit to your Personal Account."
+            description="Log one-time or monthly tools, employee salaries, outsource charges, or shift your business profit to your Personal Account."
             actionLabel="+ Business Expense"
-            onAction={() => setBizExpModalOpen(true)}
+            onAction={openNewBizExpense}
           />
         ) : (
           <div className="atlas-card divide-y divide-sky-950/10 p-5 dark:divide-slate-800">
             {bizExpenses.map((e) => {
               const isShift = e.category === 'Transfer to Personal';
+              const meta = parseBizExpenseMeta(e.notes);
               return (
-                <div key={e.id} className="flex items-center justify-between gap-4 py-3">
+                <div key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-bold">{e.title}</p>
@@ -996,16 +1125,46 @@ export const BusinessPage: React.FC = () => {
                       >
                         {e.category}
                       </span>
+                      {!isShift && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            meta.frequency === 'monthly'
+                              ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                              : 'bg-slate-100 text-slate-600 dark:bg-atlas-secondary dark:text-slate-300'
+                          }`}
+                        >
+                          {meta.frequency === 'monthly' && <Repeat className="h-2.5 w-2.5" />}
+                          {meta.frequency === 'monthly' ? 'Monthly' : 'One-Time'}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      {e.expense_date} {e.notes && `• ${e.notes}`}
+                      {e.expense_date} {meta.cleanNotes && `• ${meta.cleanNotes}`}
                     </p>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <span className={`text-sm font-bold ${isShift ? 'text-sky-600' : 'text-rose-500'}`}>
-                      -{formatCurrency(Number(e.amount), currency)}
+                      -{mask(formatCurrency(Number(e.amount), currency))}
                     </span>
-                    <button onClick={() => deleteBizExpense(e.id)} className="text-slate-400 hover:text-rose-500">
+                    {!isShift && meta.frequency === 'monthly' && (
+                      <button
+                        onClick={() => logMonthlyExpenseAgain(e)}
+                        className="rounded-lg bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-600 hover:text-white dark:text-sky-300"
+                        title="Log this monthly expense again for today"
+                      >
+                        + Log Month
+                      </button>
+                    )}
+                    {!isShift && (
+                      <button
+                        onClick={() => openEditBizExpense(e)}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-sky-500/15 hover:text-sky-600"
+                        title="Edit Expense"
+                      >
+                        <Edit3 className="h-4 w-4" />
+                      </button>
+                    )}
+                    <button onClick={() => deleteBizExpense(e.id)} className="rounded-lg p-1.5 text-slate-400 hover:text-rose-500" title="Delete Expense">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
@@ -1153,14 +1312,37 @@ export const BusinessPage: React.FC = () => {
         })()}
       </Modal>
 
-      {/* Add Business Expense Modal */}
+      {/* Add / Edit Business Expense Modal */}
       <Modal
         open={bizExpModalOpen}
-        onClose={() => setBizExpModalOpen(false)}
-        title="Add Business Expense"
+        onClose={() => {
+          setBizExpModalOpen(false);
+          setEditingBizExp(null);
+        }}
+        title={editingBizExp ? 'Edit Business Expense' : 'Add Business Expense'}
         subtitle="Deducts directly from your Business Balance (Tools, Employees, Outsource)."
       >
-        <form onSubmit={handleAddBizExpense} className="space-y-4">
+        <form onSubmit={handleSaveBizExpense} className="space-y-4">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setBizExpFrequency('one_time')}
+              className={`rounded-xl py-2.5 text-xs font-semibold transition ${
+                bizExpFrequency === 'one_time' ? 'bg-sky-600 text-white shadow-sm' : 'atlas-btn-secondary'
+              }`}
+            >
+              One-Time Expense
+            </button>
+            <button
+              type="button"
+              onClick={() => setBizExpFrequency('monthly')}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold transition ${
+                bizExpFrequency === 'monthly' ? 'bg-sky-600 text-white shadow-sm' : 'atlas-btn-secondary'
+              }`}
+            >
+              <Repeat className="h-3.5 w-3.5" /> Monthly Expense
+            </button>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium">Category</label>
@@ -1196,8 +1378,19 @@ export const BusinessPage: React.FC = () => {
             <input value={bizExpNotes} onChange={(e) => setBizExpNotes(e.target.value)} className="atlas-input" />
           </div>
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={() => setBizExpModalOpen(false)} className="atlas-btn-secondary">Cancel</button>
-            <button type="submit" className="atlas-btn-primary">Save Expense</button>
+            <button
+              type="button"
+              onClick={() => {
+                setBizExpModalOpen(false);
+                setEditingBizExp(null);
+              }}
+              className="atlas-btn-secondary"
+            >
+              Cancel
+            </button>
+            <button type="submit" className="atlas-btn-primary">
+              {editingBizExp ? 'Update Expense' : 'Save Expense'}
+            </button>
           </div>
         </form>
       </Modal>
