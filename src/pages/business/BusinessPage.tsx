@@ -52,7 +52,14 @@ export const BusinessPage: React.FC = () => {
   const [clients, setClients] = useState<Client[]>(() => readCache<Client[]>(clientCacheKey, []));
   const [invoices, setInvoices] = useState<Invoice[]>(() => readCache<Invoice[]>(invoiceCacheKey, []));
   const [bizExpenses, setBizExpenses] = useState<BusinessExpense[]>(() => readCache<BusinessExpense[]>(bizExpCacheKey, []));
-  const [clientBillMonths, setClientBillMonths] = useState<Record<string, string>>({});
+  const billMonthCacheKey = `atlas-client-bill-months-${user?.id || 'anon'}`;
+  const billDayCacheKey = `atlas-client-bill-days-${user?.id || 'anon'}`;
+  const [clientBillMonths, setClientBillMonths] = useState<Record<string, string>>(() =>
+    readCache<Record<string, string>>(billMonthCacheKey, {})
+  );
+  const [clientBillDays, setClientBillDays] = useState<Record<string, number>>(() =>
+    readCache<Record<string, number>>(billDayCacheKey, {})
+  );
 
   // Business Expense, Summary & Shift-to-Personal modals
   const [bizExpModalOpen, setBizExpModalOpen] = useState(false);
@@ -110,7 +117,18 @@ export const BusinessPage: React.FC = () => {
 
   const getBillMonth = (clientId: string) => clientBillMonths[clientId] || currentMonth;
   const setBillMonth = (clientId: string, ym: string) =>
-    setClientBillMonths((prev) => ({ ...prev, [clientId]: ym }));
+    setClientBillMonths((prev) => {
+      const next = { ...prev, [clientId]: ym };
+      writeCache(billMonthCacheKey, next);
+      return next;
+    });
+  const getBillDay = (clientId: string) => clientBillDays[clientId] || 1;
+  const setBillDay = (clientId: string, day: number) =>
+    setClientBillDays((prev) => {
+      const next = { ...prev, [clientId]: day };
+      writeCache(billDayCacheKey, next);
+      return next;
+    });
 
   // Modals
   const [modalOpen, setModalOpen] = useState(false);
@@ -127,6 +145,7 @@ export const BusinessPage: React.FC = () => {
   const [services, setServices] = useState('');
   const [billingType, setBillingType] = useState<'one_time' | 'monthly'>('monthly');
   const [clientFormMonth, setClientFormMonth] = useState(currentMonth);
+  const [clientFormDay, setClientFormDay] = useState<number>(new Date().getDate());
   const [projectValue, setProjectValue] = useState(0);
   const [amountPaid, setAmountPaid] = useState(0);
   const [paymentStatus, setPaymentStatus] = useState<Client['payment_status']>('pending');
@@ -178,6 +197,7 @@ export const BusinessPage: React.FC = () => {
     setServices('');
     setBillingType('monthly');
     setClientFormMonth(currentMonth);
+    setClientFormDay(new Date().getDate());
     setProjectValue(0);
     setAmountPaid(0);
     setPaymentStatus('pending');
@@ -196,6 +216,7 @@ export const BusinessPage: React.FC = () => {
     setServices(c.services);
     setBillingType(c.billing_type || 'one_time');
     setClientFormMonth(getBillMonth(c.id));
+    setClientFormDay(getBillDay(c.id));
     setProjectValue(Number(c.project_value));
     setAmountPaid(Number(c.amount_paid));
     setPaymentStatus(c.payment_status);
@@ -243,6 +264,7 @@ export const BusinessPage: React.FC = () => {
     writeCache(clientCacheKey, nextList);
     if (record.billing_type === 'monthly' && clientFormMonth) {
       setBillMonth(id, clientFormMonth);
+      setBillDay(id, clientFormDay);
       // If marked Paid for this Billing Month, ensure a paid record exists for that exact month
       if (record.payment_status === 'paid' && !isClientPaidForMonth(id, clientFormMonth)) {
         const invId = crypto.randomUUID();
@@ -1216,31 +1238,40 @@ export const BusinessPage: React.FC = () => {
                     <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-sky-50/50 p-3 text-xs dark:bg-atlas-secondary">
                       <div>
                         <span className="text-slate-500">{isMonthly ? 'Monthly Fee' : 'Project Value'}</span>
-                        <p className="font-bold">{formatCurrency(Number(c.project_value), currency)}</p>
+                        <p className="font-bold">{mask(formatCurrency(Number(c.project_value), currency))}</p>
                       </div>
                       <div>
                         {isMonthly ? (
                           <>
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-[11px] text-slate-500">Bill Month</span>
-                              <input
-                                type="month"
-                                value={billMonth}
-                                onChange={(e) => setBillMonth(c.id, e.target.value)}
-                                className="rounded-lg border border-sky-950/15 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-atlas-card dark:text-slate-200"
-                                title="Change billing month"
-                              />
+                            <span className="text-[11px] text-slate-500">
+                              {formatInvoiceMonthLabel(billMonth)} • Day {getBillDay(c.id)}
+                            </span>
+                            <div className="mt-1">
+                              <span
+                                className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                                  paidSelectedMonth
+                                    ? 'bg-[#0284C7] text-white'
+                                    : 'bg-amber-500 text-white'
+                                }`}
+                              >
+                                {paidSelectedMonth ? 'Paid ✓' : 'Pending'}
+                              </span>
                             </div>
-                            <p className={`mt-1 font-bold ${paidSelectedMonth ? 'text-sky-600' : 'text-amber-600'}`}>
-                              {paidSelectedMonth ? 'PAID ✓' : 'Unpaid'}
-                            </p>
                           </>
                         ) : (
                           <>
                             <span className="text-slate-500">{isOneTimePaid ? 'Status' : 'Pending'}</span>
-                            <p className={`font-bold ${isOneTimePaid ? 'text-sky-600' : 'text-rose-500'}`}>
-                              {isOneTimePaid ? 'PAID ✓' : mask(formatCurrency(pending, currency))}
-                            </p>
+                            <div className="mt-1 flex items-center gap-1.5">
+                              {isOneTimePaid ? (
+                                <span className="inline-block rounded-full bg-[#0284C7] px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
+                                  Paid ✓
+                                </span>
+                              ) : (
+                                <span className="font-bold text-amber-600 dark:text-amber-400">
+                                  {mask(formatCurrency(pending, currency))}
+                                </span>
+                              )}
+                            </div>
                           </>
                         )}
                       </div>
@@ -1832,18 +1863,66 @@ export const BusinessPage: React.FC = () => {
             <label className="mb-1 block text-xs font-medium">Services</label>
             <input value={services} onChange={(e) => setServices(e.target.value)} className="atlas-input" placeholder="Web Development, Management, Ads..." />
           </div>
-          {billingType === 'monthly' && (
-            <div>
-              <label className="mb-1 block text-xs font-medium">Billing Month (Kon se month ka hai)</label>
-              <input
-                type="month"
-                required
-                value={clientFormMonth}
-                onChange={(e) => setClientFormMonth(e.target.value)}
-                className="atlas-input"
-              />
-            </div>
-          )}
+          {billingType === 'monthly' && (() => {
+            const [yStr, mStr] = (clientFormMonth || currentMonth).split('-');
+            const selectedYr = Number(yStr) || new Date().getFullYear();
+            const selectedMo = Number(mStr) || new Date().getMonth() + 1;
+            const monthNames = [
+              'January', 'February', 'March', 'April', 'May', 'June',
+              'July', 'August', 'September', 'October', 'November', 'December',
+            ];
+            const years = [selectedYr - 1, selectedYr, selectedYr + 1, selectedYr + 2];
+            return (
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Billing Month</label>
+                  <select
+                    value={selectedMo}
+                    onChange={(e) =>
+                      setClientFormMonth(`${selectedYr}-${String(Number(e.target.value)).padStart(2, '0')}`)
+                    }
+                    className="atlas-input"
+                  >
+                    {monthNames.map((mn, idx) => (
+                      <option key={mn} value={idx + 1}>
+                        {mn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Date (Day)</label>
+                  <select
+                    value={clientFormDay}
+                    onChange={(e) => setClientFormDay(Number(e.target.value))}
+                    className="atlas-input"
+                  >
+                    {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium">Year</label>
+                  <select
+                    value={selectedYr}
+                    onChange={(e) =>
+                      setClientFormMonth(`${Number(e.target.value)}-${String(selectedMo).padStart(2, '0')}`)
+                    }
+                    className="atlas-input"
+                  >
+                    {years.map((yr) => (
+                      <option key={yr} value={yr}>
+                        {yr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            );
+          })()}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium">
