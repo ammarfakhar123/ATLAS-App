@@ -1394,7 +1394,7 @@ export const BusinessPage: React.FC = () => {
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                           isShift
                             ? 'bg-sky-500/15 text-sky-700 dark:text-sky-400'
-                            : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                            : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
                         }`}
                       >
                         {e.category}
@@ -1403,7 +1403,7 @@ export const BusinessPage: React.FC = () => {
                         <span
                           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                             meta.frequency === 'monthly'
-                              ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                              ? 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
                               : 'bg-slate-100 text-slate-600 dark:bg-atlas-secondary dark:text-slate-300'
                           }`}
                         >
@@ -1416,13 +1416,13 @@ export const BusinessPage: React.FC = () => {
                           type="button"
                           onClick={() => toggleBizExpensePaid(e)}
                           title="Click to toggle Paid / Pending"
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase transition ${
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase shadow-sm transition ${
                             isPending
-                              ? 'bg-amber-500/15 text-amber-700 hover:bg-amber-500 hover:text-white dark:text-amber-300'
-                              : 'bg-sky-500/15 text-sky-700 hover:bg-sky-600 hover:text-white dark:text-sky-300'
+                              ? 'bg-amber-500 text-white hover:bg-amber-600'
+                              : 'bg-[#0284C7] text-white hover:bg-sky-700'
                           }`}
                         >
-                          {isPending ? 'Pending (Dene Hain)' : 'Paid ✓'}
+                          {isPending ? 'Pending' : 'Paid ✓'}
                         </button>
                       )}
                     </div>
@@ -1445,7 +1445,15 @@ export const BusinessPage: React.FC = () => {
                     )}
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`text-sm font-bold ${isShift ? 'text-sky-600' : isPending ? 'text-amber-600' : 'text-rose-500'}`}>
+                    <span
+                      className={`text-sm font-bold ${
+                        isShift
+                          ? 'text-sky-600 dark:text-sky-400'
+                          : isPending
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-slate-900 dark:text-white'
+                      }`}
+                    >
                       -{mask(formatCurrency(Number(e.amount), currency))}
                     </span>
                     {isPending && (
