@@ -168,6 +168,7 @@ export const BusinessPage: React.FC = () => {
   const [editing, setEditing] = useState<Client | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
+  const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
   const [deleteInvoiceTarget, setDeleteInvoiceTarget] = useState<Invoice | null>(null);
 
   // Client form
@@ -514,6 +515,7 @@ export const BusinessPage: React.FC = () => {
 
   // Invoice Builder Helpers
   const openInvoiceBuilder = (prefillClient?: Client, prefillMonth?: string) => {
+    setEditingInvoice(null);
     if (prefillClient) {
       setInvClientId(prefillClient.id);
       setInvClientName(prefillClient.name);
@@ -538,6 +540,23 @@ export const BusinessPage: React.FC = () => {
     setInvoiceModalOpen(true);
   };
 
+  const openEditInvoice = (inv: Invoice) => {
+    setEditingInvoice(inv);
+    setInvClientId(inv.client_id || '');
+    setInvClientName(inv.client_name);
+    setInvClientBusiness(inv.client_business || inv.client_name);
+    setInvClientEmail(inv.client_email || '');
+    setInvMonth(inv.invoice_month || currentMonth);
+    setInvDueDate(inv.due_date || getTodayISO());
+    setInvItems(
+      inv.items && inv.items.length > 0
+        ? inv.items.map((it) => ({ description: it.description, amount: Number(it.amount) }))
+        : [{ description: 'Services', amount: Number(inv.total_amount) || 0 }]
+    );
+    setInvNotes(inv.notes || '');
+    setInvoiceModalOpen(true);
+  };
+
   const handleSelectInvoiceClient = (cid: string) => {
     setInvClientId(cid);
     const found = clients.find((c) => c.id === cid);
@@ -559,6 +578,47 @@ export const BusinessPage: React.FC = () => {
     }
 
     const total = validItems.reduce((s, it) => s + Number(it.amount), 0);
+    const cleanedItems = validItems.map((it) => ({ description: it.description.trim(), amount: Number(it.amount) }));
+
+    if (editingInvoice) {
+      const updatedInv: Invoice = {
+        ...editingInvoice,
+        client_id: invClientId || null,
+        client_name: invClientName.trim(),
+        client_business: invClientBusiness.trim() || invClientName.trim(),
+        client_email: invClientEmail.trim(),
+        invoice_month: invMonth,
+        due_date: invDueDate || null,
+        items: cleanedItems,
+        total_amount: total,
+        notes: invNotes.trim(),
+      };
+      const nextInvs = invoices.map((i) => (i.id === editingInvoice.id ? updatedInv : i));
+      setInvoices(nextInvs);
+      writeCache(invoiceCacheKey, nextInvs);
+      setEditingInvoice(null);
+      setInvoiceModalOpen(false);
+
+      await mutateWithOfflineSync({
+        table: 'invoices',
+        action: 'update',
+        match: { id: editingInvoice.id },
+        payload: {
+          client_id: updatedInv.client_id,
+          client_name: updatedInv.client_name,
+          client_business: updatedInv.client_business,
+          client_email: updatedInv.client_email,
+          invoice_month: updatedInv.invoice_month,
+          due_date: updatedInv.due_date,
+          items: updatedInv.items,
+          total_amount: updatedInv.total_amount,
+          notes: updatedInv.notes,
+        },
+      });
+      success(`Invoice ${updatedInv.invoice_number} updated!`);
+      return;
+    }
+
     const id = crypto.randomUUID();
     const invNum = `INV-${invMonth.replace('-', '')}-${String(invoices.length + 1).padStart(3, '0')}`;
     const newInv: Invoice = {
@@ -571,7 +631,7 @@ export const BusinessPage: React.FC = () => {
       invoice_number: invNum,
       invoice_month: invMonth,
       due_date: invDueDate || null,
-      items: validItems.map((it) => ({ description: it.description.trim(), amount: Number(it.amount) })),
+      items: cleanedItems,
       total_amount: total,
       status: 'unpaid',
       sent_at: null,
@@ -1568,6 +1628,13 @@ export const BusinessPage: React.FC = () => {
 
                   <div className="flex flex-wrap items-center gap-2">
                     <button
+                      onClick={() => openEditInvoice(inv)}
+                      className="atlas-btn-secondary py-1.5 text-xs"
+                      title="Edit invoice"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" /> Edit
+                    </button>
+                    <button
                       onClick={() => downloadInvoicePDF(inv, currency)}
                       className="atlas-btn-secondary py-1.5 text-xs"
                     >
@@ -2196,11 +2263,14 @@ export const BusinessPage: React.FC = () => {
         </form>
       </Modal>
 
-      {/* Create Invoice Modal */}
+      {/* Create / Edit Invoice Modal */}
       <Modal
         open={invoiceModalOpen}
-        onClose={() => setInvoiceModalOpen(false)}
-        title="Create Client Invoice"
+        onClose={() => {
+          setInvoiceModalOpen(false);
+          setEditingInvoice(null);
+        }}
+        title={editingInvoice ? `Edit Invoice (${editingInvoice.invoice_number})` : 'Create Client Invoice'}
         subtitle="Generates a downloadable PDF invoice with your NayaPay payment details."
         maxWidth="max-w-2xl"
       >
@@ -2319,8 +2389,19 @@ export const BusinessPage: React.FC = () => {
               Total: {formatCurrency(invItems.reduce((s, it) => s + Number(it.amount || 0), 0), currency)}
             </p>
             <div className="flex gap-3">
-              <button type="button" onClick={() => setInvoiceModalOpen(false)} className="atlas-btn-secondary">Cancel</button>
-              <button type="submit" className="atlas-btn-primary">Save Invoice</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setInvoiceModalOpen(false);
+                  setEditingInvoice(null);
+                }}
+                className="atlas-btn-secondary"
+              >
+                Cancel
+              </button>
+              <button type="submit" className="atlas-btn-primary">
+                {editingInvoice ? 'Update Invoice' : 'Save Invoice'}
+              </button>
             </div>
           </div>
         </form>
