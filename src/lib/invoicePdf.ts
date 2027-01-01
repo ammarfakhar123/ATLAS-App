@@ -17,14 +17,26 @@ export function downloadInvoicePDF(invoice: Invoice, currency = 'PKR') {
   const monthLabel = formatInvoiceMonthLabel(invoice.invoice_month);
   const recipientTitle = invoice.client_business || invoice.client_name;
   const isPaid = invoice.status === 'paid';
+  const issuedDate = new Date(invoice.created_at).toLocaleDateString(undefined, {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  const paidDate = invoice.paid_at
+    ? new Date(invoice.paid_at).toLocaleDateString(undefined, {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })
+    : null;
 
   const rowsHtml = invoice.items
     .map(
       (item, idx) => `
       <tr>
-        <td style="padding:12px 10px;border-bottom:1px solid #e2e8f0;">${idx + 1}</td>
-        <td style="padding:12px 10px;border-bottom:1px solid #e2e8f0;font-weight:500;">${item.description}</td>
-        <td style="padding:12px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:600;">${formatCurrency(Number(item.amount), currency)}</td>
+        <td class="col-num">${String(idx + 1).padStart(2, '0')}</td>
+        <td class="col-desc">${item.description}</td>
+        <td class="col-amt">${formatCurrency(Number(item.amount), currency)}</td>
       </tr>`
     )
     .join('');
@@ -33,65 +45,296 @@ export function downloadInvoicePDF(invoice: Invoice, currency = 'PKR') {
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Invoice ${invoice.invoice_number} - ${recipientTitle}</title>
+  <title>Invoice ${invoice.invoice_number} — ${recipientTitle}</title>
   <style>
-    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; color: #0B192C; margin: 0; padding: 36px; background: #fff; }
-    .container { max-width: 760px; margin: 0 auto; border: 1px solid #E0F2FE; border-radius: 16px; padding: 36px; position: relative; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #2596FF; padding-bottom: 20px; }
-    .inv-title { font-size: 28px; font-weight: 800; letter-spacing: 2px; color: #0284C7; margin: 0; }
-    .badge { display: inline-block; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
-    .badge-paid { background: #dcfce7; color: #0284C7; border: 1.5px solid #2596FF; }
-    .badge-unpaid { background: #fef3c7; color: #92400e; border: 1.5px solid #f59e0b; }
-    .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 24px 0; }
-    .box { background: #F4F9FF; border: 1px solid #E0F2FE; border-radius: 12px; padding: 16px; }
-    .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #475569; font-weight: 700; margin-bottom: 6px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
-    th { text-align: left; padding: 10px; background: #0284C7; color: #fff; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
-    th:last-child { text-align: right; }
-    .total-row { display: flex; justify-content: flex-end; margin-top: 20px; }
-    .total-box { background: #0284C7; color: #fff; padding: 14px 24px; border-radius: 12px; text-align: right; min-width: 220px; }
-    .payment-box { margin-top: 28px; background: #f0fdf4; border: 1.5px solid #2596FF; border-radius: 12px; padding: 18px; }
-    .paid-stamp { position: absolute; top: 120px; right: 48px; border: 4px solid #2596FF; color: #2596FF; font-size: 32px; font-weight: 900; padding: 6px 20px; border-radius: 12px; transform: rotate(-12deg); opacity: 0.28; letter-spacing: 4px; pointer-events: none; }
-    @media print { body { padding: 0; } .container { border: none; } }
+    @page { size: A4; margin: 18mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+      color: #0F172A;
+      margin: 0;
+      padding: 40px 24px;
+      background: #F8FAFC;
+      -webkit-font-smoothing: antialiased;
+    }
+    .sheet {
+      max-width: 740px;
+      margin: 0 auto;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 48px 52px;
+      position: relative;
+      overflow: hidden;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      padding-bottom: 28px;
+      border-bottom: 1px solid #E2E8F0;
+    }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      color: #64748B;
+      margin: 0 0 8px 0;
+    }
+    .client-heading {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: #0F172A;
+      margin: 0;
+      line-height: 1.2;
+    }
+    .client-sub {
+      font-size: 13px;
+      color: #475569;
+      margin: 6px 0 0 0;
+    }
+    .status-col {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+    .status-paid {
+      background: #0F172A;
+      color: #FFFFFF;
+    }
+    .status-unpaid {
+      background: #F1F5F9;
+      color: #0F172A;
+      border: 1px solid #CBD5E1;
+    }
+    .inv-num {
+      margin: 10px 0 0 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: #0F172A;
+      font-variant-numeric: tabular-nums;
+    }
+    .meta-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      padding: 22px 0;
+      border-bottom: 1px solid #E2E8F0;
+    }
+    .meta-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #64748B;
+      margin-bottom: 5px;
+    }
+    .meta-value {
+      font-size: 13px;
+      font-weight: 600;
+      color: #0F172A;
+      font-variant-numeric: tabular-nums;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 28px;
+    }
+    thead th {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: #64748B;
+      text-align: left;
+      padding: 0 0 12px 0;
+      border-bottom: 1.5px solid #0F172A;
+    }
+    thead th:last-child {
+      text-align: right;
+    }
+    tbody td {
+      padding: 16px 0;
+      border-bottom: 1px solid #F1F5F9;
+      font-size: 14px;
+      color: #0F172A;
+    }
+    .col-num {
+      width: 44px;
+      color: #94A3B8;
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .col-desc {
+      font-weight: 500;
+    }
+    .col-amt {
+      text-align: right;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .totals-wrap {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 24px;
+    }
+    .totals-box {
+      width: 260px;
+    }
+    .totals-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #475569;
+      padding: 6px 0;
+    }
+    .totals-final {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-top: 1.5px solid #0F172A;
+      margin-top: 8px;
+      padding-top: 12px;
+    }
+    .totals-final-label {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #0F172A;
+    }
+    .totals-final-val {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      color: #0F172A;
+      font-variant-numeric: tabular-nums;
+    }
+    .payment-card {
+      margin-top: 36px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 20px 24px;
+    }
+    .payment-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: #475569;
+      margin: 0 0 14px 0;
+    }
+    .payment-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px 24px;
+    }
+    .pay-label {
+      font-size: 11px;
+      color: #64748B;
+      margin-bottom: 2px;
+    }
+    .pay-val {
+      font-size: 13px;
+      font-weight: 600;
+      color: #0F172A;
+    }
+    .pay-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: #0F172A;
+    }
+    .notes-box {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid #F1F5F9;
+      font-size: 12px;
+      color: #64748B;
+      line-height: 1.6;
+    }
+    .paid-watermark {
+      position: absolute;
+      top: 150px;
+      right: 48px;
+      border: 3px solid #0F172A;
+      color: #0F172A;
+      font-size: 28px;
+      font-weight: 800;
+      padding: 4px 18px;
+      border-radius: 8px;
+      transform: rotate(-10deg);
+      opacity: 0.08;
+      letter-spacing: 5px;
+      pointer-events: none;
+    }
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .sheet { border: none; border-radius: 0; padding: 0; max-width: 100%; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    ${isPaid ? '<div class="paid-stamp">PAID</div>' : ''}
-    <div class="header">
+  <div class="sheet">
+    ${isPaid ? '<div class="paid-watermark">PAID</div>' : ''}
+
+    <div class="top-bar">
       <div>
-        <h1 class="inv-title">${recipientTitle}</h1>
-        <p style="margin:6px 0 0;font-size:13px;color:#475569;">Invoice #<strong>${invoice.invoice_number}</strong> • Month: <strong>${monthLabel}</strong></p>
+        <p class="eyebrow">Invoice</p>
+        <h1 class="client-heading">${recipientTitle}</h1>
+        ${
+          invoice.client_business && invoice.client_name !== invoice.client_business
+            ? `<p class="client-sub">Attn: ${invoice.client_name}${invoice.client_email ? ` &middot; ${invoice.client_email}` : ''}</p>`
+            : invoice.client_email
+              ? `<p class="client-sub">${invoice.client_email}</p>`
+              : ''
+        }
       </div>
-      <div style="text-align:right;">
-        <span class="badge ${isPaid ? 'badge-paid' : 'badge-unpaid'}">${isPaid ? 'PAID INVOICE' : 'PAYMENT PENDING'}</span>
-        <p style="margin:8px 0 0;font-size:12px;color:#64748b;">Date: ${new Date(invoice.created_at).toLocaleDateString()}</p>
-        ${invoice.due_date ? `<p style="margin:2px 0 0;font-size:12px;color:#b45309;font-weight:600;">Due Date: ${invoice.due_date}</p>` : ''}
-        ${invoice.paid_at ? `<p style="margin:2px 0 0;font-size:12px;color:#0284C7;font-weight:600;">Paid On: ${new Date(invoice.paid_at).toLocaleDateString()}</p>` : ''}
+      <div class="status-col">
+        <span class="status-pill ${isPaid ? 'status-paid' : 'status-unpaid'}">${isPaid ? 'Paid' : 'Unpaid'}</span>
+        <p class="inv-num">${invoice.invoice_number}</p>
       </div>
     </div>
 
-    <div class="meta-grid">
-      <div class="box">
-        <div class="label">Billed To</div>
-        <div style="font-size:16px;font-weight:700;">${recipientTitle}</div>
-        ${invoice.client_business && invoice.client_name !== invoice.client_business ? `<div style="font-size:13px;color:#334155;margin-top:2px;">Attn: ${invoice.client_name}</div>` : ''}
-        ${invoice.client_email ? `<div style="font-size:12px;color:#64748b;margin-top:2px;">${invoice.client_email}</div>` : ''}
+    <div class="meta-strip">
+      <div>
+        <div class="meta-label">Invoice Month</div>
+        <div class="meta-value">${monthLabel}</div>
       </div>
-      <div class="box">
-        <div class="label">Invoice Summary</div>
-        <div style="font-size:13px;margin-top:4px;"><strong>Invoice Month:</strong> ${monthLabel}</div>
-        <div style="font-size:13px;margin-top:4px;"><strong>Payment Month:</strong> ${monthLabel}</div>
-        ${invoice.due_date ? `<div style="font-size:13px;margin-top:4px;"><strong>Due Date:</strong> ${invoice.due_date}</div>` : ''}
-        <div style="font-size:13px;margin-top:4px;"><strong>Status:</strong> ${isPaid ? 'Completed (Paid)' : 'Pending'}</div>
+      <div>
+        <div class="meta-label">Issue Date</div>
+        <div class="meta-value">${issuedDate}</div>
+      </div>
+      <div>
+        <div class="meta-label">${isPaid && paidDate ? 'Paid On' : 'Due Date'}</div>
+        <div class="meta-value">${isPaid && paidDate ? paidDate : invoice.due_date || 'On Receipt'}</div>
+      </div>
+      <div>
+        <div class="meta-label">Status</div>
+        <div class="meta-value">${isPaid ? 'Completed' : 'Pending'}</div>
       </div>
     </div>
 
     <table>
       <thead>
         <tr>
-          <th style="width:48px;">#</th>
-          <th>Service / Description</th>
+          <th style="width:44px;">#</th>
+          <th>Description</th>
           <th>Amount</th>
         </tr>
       </thead>
@@ -100,24 +343,42 @@ export function downloadInvoicePDF(invoice: Invoice, currency = 'PKR') {
       </tbody>
     </table>
 
-    <div class="total-row">
-      <div class="total-box">
-        <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;opacity:0.85;">Total Amount</div>
-        <div style="font-size:24px;font-weight:800;margin-top:4px;">${formatCurrency(Number(invoice.total_amount), currency)}</div>
+    <div class="totals-wrap">
+      <div class="totals-box">
+        <div class="totals-line">
+          <span>Subtotal</span>
+          <span>${formatCurrency(Number(invoice.total_amount), currency)}</span>
+        </div>
+        <div class="totals-final">
+          <span class="totals-final-label">${isPaid ? 'Total Paid' : 'Total Due'}</span>
+          <span class="totals-final-val">${formatCurrency(Number(invoice.total_amount), currency)}</span>
+        </div>
       </div>
     </div>
 
-    <div class="payment-box">
-      <div class="label" style="color:#0284C7;">Payment Details</div>
-      <div style="font-size:14px;line-height:1.8;">
-        <div><strong>Account Holder:</strong> ${PAYMENT_ACCOUNT.accountTitle}</div>
-        <div><strong>Account Type:</strong> ${PAYMENT_ACCOUNT.bankName}</div>
-        <div><strong>Account Number:</strong> ${PAYMENT_ACCOUNT.accountNumber}</div>
-        <div><strong>Payment Month:</strong> ${monthLabel}</div>
+    <div class="payment-card">
+      <p class="payment-title">Payment Details</p>
+      <div class="payment-grid">
+        <div>
+          <div class="pay-label">Account Holder</div>
+          <div class="pay-val">${PAYMENT_ACCOUNT.accountTitle}</div>
+        </div>
+        <div>
+          <div class="pay-label">Account</div>
+          <div class="pay-val">${PAYMENT_ACCOUNT.bankName}</div>
+        </div>
+        <div>
+          <div class="pay-label">Account Number</div>
+          <div class="pay-mono">${PAYMENT_ACCOUNT.accountNumber}</div>
+        </div>
+        <div>
+          <div class="pay-label">Payment Month</div>
+          <div class="pay-val">${monthLabel}</div>
+        </div>
       </div>
     </div>
 
-    ${invoice.notes ? `<p style="margin-top:20px;font-size:12px;color:#475569;"><strong>Notes:</strong> ${invoice.notes}</p>` : ''}
+    ${invoice.notes ? `<div class="notes-box"><strong style="color:#0F172A;">Note:</strong> ${invoice.notes}</div>` : ''}
   </div>
   <script>window.onload = function() { window.print(); };</script>
 </body>
