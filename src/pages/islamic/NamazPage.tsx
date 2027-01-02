@@ -12,6 +12,9 @@ import {
   ExternalLink,
   Flame,
   Trophy,
+  ChevronLeft,
+  ChevronRight,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import { useAuth } from '@/contexts/AuthContext';
@@ -125,14 +128,38 @@ export const NamazPage: React.FC = () => {
 
   const [now, setNow] = useState(new Date());
   const [namazTab, setNamazTab] = useState<'timings' | 'tarjuma'>('timings');
-  const [todayLog, setTodayLog] = useState<PrayerLog | null>(() =>
-    readCache<PrayerLog | null>(`prayer-${user?.id || 'anon'}-${today}`, null)
-  );
+  const [selectedDate, setSelectedDate] = useState<string>(today);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calYear, setCalYear] = useState<number>(new Date().getFullYear());
+  const [calMonth, setCalMonth] = useState<number>(new Date().getMonth());
   const [historyLogs, setHistoryLogs] = useState<PrayerLog[]>(() =>
     readCache<PrayerLog[]>(`prayer-history-${user?.id || 'anon'}`, [])
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [locating, setLocating] = useState(false);
+
+  const isSelectedToday = selectedDate === today;
+  const selectedLog = useMemo(
+    () =>
+      historyLogs.find((l) => l.prayer_date === selectedDate) ||
+      readCache<PrayerLog | null>(`prayer-${user?.id || 'anon'}-${selectedDate}`, null),
+    [historyLogs, selectedDate, user?.id]
+  );
+
+  const shiftSelectedDate = (deltaDays: number) => {
+    const d = new Date(`${selectedDate}T12:00:00`);
+    d.setDate(d.getDate() + deltaDays);
+    const nextISO = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (nextISO <= today) {
+      setSelectedDate(nextISO);
+    }
+  };
+
+  const shiftCalendarMonth = (delta: number) => {
+    const d = new Date(calYear, calMonth + delta, 1);
+    setCalYear(d.getFullYear());
+    setCalMonth(d.getMonth());
+  };
 
   // Settings form state (prefers user settings, then real-time auto-detected location)
   const [city, setCity] = useState(prayerSettings?.city || cachedLoc?.city || 'Lahore');
@@ -177,9 +204,9 @@ export const NamazPage: React.FC = () => {
 
   useEffect(() => {
     if (!user?.id) return;
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
-    const fromISO = thirtyDaysAgo.toISOString().slice(0, 10);
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setDate(sixMonthsAgo.getDate() - 180);
+    const fromISO = sixMonthsAgo.toISOString().slice(0, 10);
 
     supabase
       .from('prayer_logs')
@@ -191,7 +218,7 @@ export const NamazPage: React.FC = () => {
         if (data) {
           const logs = data as PrayerLog[];
           setHistoryLogs(logs);
-          setTodayLog(logs.find((l) => l.prayer_date === today) || null);
+          writeCache(`prayer-history-${user.id}`, logs);
         }
       });
   }, [user?.id, today]);
@@ -201,30 +228,35 @@ export const NamazPage: React.FC = () => {
     [lat, lng, calcMethod, asrMethod, now.getMinutes()]
   );
 
+  const selectedDateSchedule = useMemo(() => {
+    if (isSelectedToday) return schedule;
+    return calculatePrayerSchedule(lat, lng, calcMethod, asrMethod, new Date(`${selectedDate}T12:00:00`));
+  }, [isSelectedToday, schedule, lat, lng, calcMethod, asrMethod, selectedDate]);
+
   const togglePrayer = async (key: PrayerKey) => {
     if (!user) return;
-    const nextVal = !(todayLog?.[key] ?? false);
+    const targetDate = selectedDate;
+    const nextVal = !(selectedLog?.[key] ?? false);
     const updated: PrayerLog = {
-      id: todayLog?.id || `local-${today}`,
+      id: selectedLog?.id || `local-${targetDate}`,
       user_id: user.id,
-      prayer_date: today,
-      fajr: todayLog?.fajr ?? false,
-      dhuhr: todayLog?.dhuhr ?? false,
-      asr: todayLog?.asr ?? false,
-      maghrib: todayLog?.maghrib ?? false,
-      isha: todayLog?.isha ?? false,
-      notes: todayLog?.notes ?? '',
-      created_at: todayLog?.created_at || new Date().toISOString(),
+      prayer_date: targetDate,
+      fajr: selectedLog?.fajr ?? false,
+      dhuhr: selectedLog?.dhuhr ?? false,
+      asr: selectedLog?.asr ?? false,
+      maghrib: selectedLog?.maghrib ?? false,
+      isha: selectedLog?.isha ?? false,
+      notes: selectedLog?.notes ?? '',
+      created_at: selectedLog?.created_at || new Date().toISOString(),
       updated_at: new Date().toISOString(),
       [key]: nextVal,
     };
 
     // Instant local update + cache (works 100% offline too)
-    setTodayLog(updated);
-    writeCache(`prayer-${user.id}-${today}`, updated);
-    const nextHistory = historyLogs.some((l) => l.prayer_date === today)
-      ? historyLogs.map((l) => (l.prayer_date === today ? updated : l))
-      : [...historyLogs, updated];
+    writeCache(`prayer-${user.id}-${targetDate}`, updated);
+    const nextHistory = historyLogs.some((l) => l.prayer_date === targetDate)
+      ? historyLogs.map((l) => (l.prayer_date === targetDate ? updated : l))
+      : [...historyLogs, updated].sort((a, b) => a.prayer_date.localeCompare(b.prayer_date));
     setHistoryLogs(nextHistory);
     writeCache(`prayer-history-${user.id}`, nextHistory);
 
@@ -233,7 +265,7 @@ export const NamazPage: React.FC = () => {
       action: 'upsert',
       payload: {
         user_id: user.id,
-        prayer_date: today,
+        prayer_date: targetDate,
         fajr: updated.fajr,
         dhuhr: updated.dhuhr,
         asr: updated.asr,
@@ -323,9 +355,16 @@ export const NamazPage: React.FC = () => {
 
   const weeklyTotal = last7DaysData.reduce((s, d) => s + d.prayers, 0);
   const weeklyConsistency = Math.round((weeklyTotal / 35) * 100);
-  const monthlyTotal = historyLogs.reduce((s, l) => s + PRAYERS.filter((p) => l[p]).length, 0);
+  const thirtyAgoISO = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 29);
+    return d.toISOString().slice(0, 10);
+  }, []);
+  const monthlyTotal = historyLogs
+    .filter((l) => l.prayer_date >= thirtyAgoISO)
+    .reduce((s, l) => s + PRAYERS.filter((p) => l[p]).length, 0);
   const monthlyConsistency = Math.round((monthlyTotal / 150) * 100);
-  const todayCompleted = PRAYERS.filter((p) => todayLog?.[p]).length;
+  const todayCompleted = PRAYERS.filter((p) => selectedLog?.[p]).length;
 
   // Individual prayer streaks & Overall 5/5 Namaz streak
   const prayerStreaks = useMemo(() => {
@@ -501,12 +540,73 @@ export const NamazPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Date Switcher (Prev / Next / Date Picker) + Progress Calendar Button */}
+      <div className="atlas-card flex flex-wrap items-center justify-between gap-3 p-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => shiftSelectedDate(-1)}
+            className="inline-flex items-center gap-1 rounded-xl border border-sky-950/10 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-sky-50 dark:border-slate-800 dark:bg-atlas-secondary dark:text-slate-200"
+          >
+            <ChevronLeft className="h-4 w-4" /> Prev
+          </button>
+
+          <input
+            type="date"
+            max={today}
+            value={selectedDate}
+            onChange={(e) => {
+              if (e.target.value && e.target.value <= today) setSelectedDate(e.target.value);
+            }}
+            className="rounded-xl border border-sky-950/15 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-atlas-secondary dark:text-white"
+          />
+
+          <button
+            type="button"
+            onClick={() => shiftSelectedDate(1)}
+            disabled={isSelectedToday}
+            className="inline-flex items-center gap-1 rounded-xl border border-sky-950/10 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-sky-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-800 dark:bg-atlas-secondary dark:text-slate-200"
+          >
+            Next <ChevronRight className="h-4 w-4" />
+          </button>
+
+          {!isSelectedToday && (
+            <button
+              type="button"
+              onClick={() => setSelectedDate(today)}
+              className="rounded-xl bg-sky-500/15 px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-600 hover:text-white dark:text-sky-300"
+            >
+              Back to Today
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <span className="text-xs font-semibold text-slate-500 dark:text-atlas-muted">
+            {isSelectedToday ? 'Today' : new Date(`${selectedDate}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} •{' '}
+            <strong className="text-sky-600 dark:text-sky-400">{todayCompleted}/5</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const d = new Date(`${selectedDate}T12:00:00`);
+              setCalYear(d.getFullYear());
+              setCalMonth(d.getMonth());
+              setCalendarOpen(true);
+            }}
+            className="atlas-btn-primary py-1.5 text-xs"
+          >
+            <CalendarIcon className="h-3.5 w-3.5" /> Progress Calendar
+          </button>
+        </div>
+      </div>
+
       {/* Five Prayers Grid */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {PRAYERS.map((key) => {
-          const completed = todayLog?.[key] ?? false;
-          const isCurrent = schedule.currentPrayer === key;
-          const isNext = schedule.nextPrayer === key;
+          const completed = selectedLog?.[key] ?? false;
+          const isCurrent = isSelectedToday && schedule.currentPrayer === key;
+          const isNext = isSelectedToday && schedule.nextPrayer === key;
           const pStreak = prayerStreaks.perPrayer[key];
 
           return (
@@ -548,7 +648,7 @@ export const NamazPage: React.FC = () => {
                 </div>
               </div>
 
-              <p className="my-3 text-2xl font-bold tabular-nums">{formatTimeShort(schedule[key])}</p>
+              <p className="my-3 text-2xl font-bold tabular-nums">{formatTimeShort(selectedDateSchedule[key])}</p>
 
               <button
                 onClick={() => togglePrayer(key)}
@@ -575,7 +675,7 @@ export const NamazPage: React.FC = () => {
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-xl bg-slate-100 p-3 dark:bg-atlas-secondary">
               <p className="text-xl font-bold text-sky-500">{todayCompleted}/5</p>
-              <p className="text-[11px] text-slate-500">Today</p>
+              <p className="text-[11px] text-slate-500">{isSelectedToday ? 'Today' : selectedDate.slice(5)}</p>
             </div>
             <div className="rounded-xl bg-slate-100 p-3 dark:bg-atlas-secondary">
               <p className="text-xl font-bold text-atlas-gold">{weeklyConsistency}%</p>
@@ -617,6 +717,145 @@ export const NamazPage: React.FC = () => {
       </div>
         </>
       )}
+
+      {/* Date-Wise Prayer Progress Calendar Modal */}
+      <Modal
+        open={calendarOpen}
+        onClose={() => setCalendarOpen(false)}
+        title="Namaz Progress Calendar"
+        subtitle="Tap any date to view or update its 5 daily prayers."
+        maxWidth="max-w-xl"
+      >
+        {(() => {
+          const firstDay = new Date(calYear, calMonth, 1).getDay();
+          const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+          const monthTitle = new Date(calYear, calMonth, 1).toLocaleDateString(undefined, {
+            month: 'long',
+            year: 'numeric',
+          });
+          const logMap: Record<string, PrayerLog> = {};
+          historyLogs.forEach((l) => {
+            logMap[l.prayer_date] = l;
+          });
+
+          const cells: Array<{ day: number | null; iso?: string }> = [];
+          for (let i = 0; i < firstDay; i++) cells.push({ day: null });
+          for (let d = 1; d <= daysInMonth; d++) {
+            const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            cells.push({ day: d, iso });
+          }
+
+          return (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => shiftCalendarMonth(-1)}
+                  className="rounded-xl border border-sky-950/10 p-2 hover:bg-sky-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <p className="text-sm font-bold">{monthTitle}</p>
+                <button
+                  type="button"
+                  onClick={() => shiftCalendarMonth(1)}
+                  className="rounded-xl border border-sky-950/10 p-2 hover:bg-sky-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold uppercase text-slate-400">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((wd) => (
+                  <div key={wd}>{wd}</div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-7 gap-1.5">
+                {cells.map((cell, idx) => {
+                  if (!cell.day || !cell.iso) {
+                    return <div key={`empty-${idx}`} className="h-14 rounded-xl" />;
+                  }
+                  const isFuture = cell.iso > today;
+                  const log = logMap[cell.iso];
+                  const count = log ? PRAYERS.filter((p) => log[p]).length : 0;
+                  const isSelected = cell.iso === selectedDate;
+
+                  return (
+                    <button
+                      key={cell.iso}
+                      type="button"
+                      disabled={isFuture}
+                      onClick={() => {
+                        setSelectedDate(cell.iso!);
+                        setCalendarOpen(false);
+                      }}
+                      className={`flex h-14 flex-col items-center justify-center rounded-xl border text-xs transition ${
+                        isSelected
+                          ? 'ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-atlas-card '
+                          : ''
+                      }${
+                        isFuture
+                          ? 'cursor-not-allowed border-transparent bg-slate-50/50 text-slate-300 dark:bg-atlas-secondary/30 dark:text-slate-600'
+                          : count === 5
+                            ? 'border-[#0284C7] bg-[#0284C7] text-white shadow-sm hover:brightness-105'
+                            : count > 0
+                              ? 'border-sky-300/60 bg-sky-50 text-sky-900 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-100'
+                              : 'border-slate-200/80 bg-white text-slate-700 hover:border-sky-300 dark:border-slate-800 dark:bg-atlas-secondary dark:text-slate-300'
+                      }`}
+                    >
+                      <span className="font-bold leading-none">{cell.day}</span>
+                      {!isFuture && (
+                        <>
+                          <span
+                            className={`mt-1 text-[10px] font-bold leading-none ${
+                              count === 5
+                                ? 'text-sky-100'
+                                : count > 0
+                                  ? 'text-sky-600 dark:text-sky-300'
+                                  : 'text-slate-400'
+                            }`}
+                          >
+                            {count}/5
+                          </span>
+                          <div className="mt-1 flex gap-0.5">
+                            {PRAYERS.map((p) => (
+                              <span
+                                key={p}
+                                className={`h-1 w-1 rounded-full ${
+                                  log?.[p]
+                                    ? count === 5
+                                      ? 'bg-white'
+                                      : 'bg-sky-500'
+                                    : count === 5
+                                      ? 'bg-white/30'
+                                      : 'bg-slate-200 dark:bg-slate-700'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-4 border-t border-sky-950/10 pt-3 text-[11px] text-slate-500 dark:border-slate-800">
+                <span className="flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded bg-[#0284C7]" /> 5/5 Complete
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded border border-sky-300 bg-sky-100" /> 1–4/5 Partial
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded border border-slate-200 bg-white" /> 0/5 Missed
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
 
       {/* Settings Modal */}
       <Modal
